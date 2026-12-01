@@ -1,0 +1,65 @@
+import json
+import re
+
+from pydantic import ValidationError
+
+from app.ai.prompts import build_prompt
+from app.ai.providers.base import LLMProvider, ProviderError
+from app.ai.schemas import Criterion, EvaluationResult, ModelOutput
+from app.ai.scoring import compute_total, critical_alerts
+
+MAX_ATTEMPTS = 2
+
+
+class EvaluationError(Exception):
+    """No se pudo obtener una evaluación válida. `transient` = vale la pena reintentar luego."""
+
+    def __init__(self, message: str, transient: bool = False) -> None:
+        super().__init__(message)
+        self.transient = transient
+
+
+def parse_output(raw: str, criteria: list[Criterion]) -> ModelOutput:
+    text = re.sub(r"^```(?:json)?|```$", "", raw.strip(), flags=re.M).strip()
+    try:
+        output = ModelOutput.model_validate(json.loads(text))
+    except (json.JSONDecodeError, ValidationError) as error:
+        raise ValueError(f"respuesta fuera del formato esperado: {error}") from error
+    expected = {c.id for c in criteria}
+    if set(output.criteria) != expected:
+        raise ValueError(
+            f"criterios esperados {sorted(expected)}, recibidos {sorted(output.criteria)}"
+        )
+    return output
+
+
+def evaluate(
+    provider: LLMProvider,
+    criteria: list[Criterion],
+    channel: str,
+    content: str,
+    max_chars: int,
+) -> EvaluationResult:
+    system, user = build_prompt(criteria, channel, content[:max_chars])
+    last_error = ""
+    for attempt in range(MAX_ATTEMPTS):
+        prompt = (
+            user
+            if attempt == 0
+            else f"{user}\n\nYour previous reply was invalid ({last_error}). Reply with JSON only."
+        )
+        try:
+            raw = provider.complete(system, prompt)
+        except ProviderError as error:
+            raise EvaluationError(f"proveedor no disponible: {error}", transient=True) from error
+        try:
+            output = parse_output(raw, criteria)
+        except ValueError as error:
+            last_error = str(error)[:200]
+            continue
+        # La IA propone, el código decide: el total y las alertas críticas se calculan aquí.
+        alerts = [*output.alerts, *critical_alerts(criteria, output.criteria)]
+        return EvaluationResult(
+            scores=output.criteria, alerts=alerts, total=compute_total(criteria, output.criteria)
+        )
+    raise EvaluationError(f"salida inválida tras {MAX_ATTEMPTS} intentos: {last_error}")
