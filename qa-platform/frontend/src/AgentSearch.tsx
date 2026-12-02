@@ -1,0 +1,100 @@
+import { useEffect, useId, useState } from "react";
+import { AgentSummary, searchAgents } from "./api";
+import { useDebounced } from "./hooks";
+
+type Props = {
+  token: string;
+  onSelect: (agent: AgentSummary) => void;
+  label?: string;
+};
+
+export default function AgentSearch({ token, onSelect, label = "Buscar agente por nombre completo" }: Props) {
+  const [text, setText] = useState("");
+  const [results, setResults] = useState<AgentSummary[]>([]);
+  const [active, setActive] = useState(0);
+  const [open, setOpen] = useState(false);
+  const query = useDebounced(text.trim(), 220);
+  const listId = useId();
+
+  useEffect(() => {
+    if (query.length < 2) {
+      setResults([]);
+      return;
+    }
+    let stale = false;
+    searchAgents(token, query)
+      .then((found) => {
+        if (!stale) {
+          setResults(found);
+          setActive(0);
+        }
+      })
+      .catch(() => !stale && setResults([]));
+    return () => {
+      stale = true;
+    };
+  }, [query, token]);
+
+  const choose = (agent: AgentSummary) => {
+    setText("");
+    setResults([]);
+    setOpen(false);
+    onSelect(agent);
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown") setActive((i) => Math.min(i + 1, results.length - 1));
+    else if (e.key === "ArrowUp") setActive((i) => Math.max(i - 1, 0));
+    else if (e.key === "Enter" && results[active]) choose(results[active]);
+    else if (e.key === "Escape") setOpen(false);
+    else return;
+    e.preventDefault();
+  };
+
+  const showList = open && query.length >= 2;
+  return (
+    <div className="agent-search">
+      <label>
+        {label}
+        <input
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setTimeout(() => setOpen(false), 120)}
+          onKeyDown={onKeyDown}
+          placeholder="Ej. Valentina Ríos"
+          role="combobox"
+          aria-expanded={showList}
+          aria-controls={listId}
+          autoComplete="off"
+        />
+      </label>
+      {showList && (
+        <ul id={listId} role="listbox" className="suggestions">
+          {results.length === 0 ? (
+            <li className="none">Sin coincidencias en esta campaña</li>
+          ) : (
+            results.map((agent, index) => (
+              <li
+                key={agent.id}
+                role="option"
+                aria-selected={index === active}
+                className={index === active ? "on" : ""}
+                onMouseDown={() => choose(agent)}
+                style={{ "--i": index } as React.CSSProperties}
+              >
+                <span>{agent.full_name}</span>
+                <span className="meta">
+                  {agent.qa_avg !== null ? `QA ${agent.qa_avg}%` : "Sin evaluar"} · {agent.evaluated} eval.
+                </span>
+              </li>
+            ))
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}

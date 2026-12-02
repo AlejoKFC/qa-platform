@@ -1,0 +1,171 @@
+{
+  "campaign": "demo-ecommerce",
+  "rubric_version": 1,
+  "provider": "claude-chat",
+  "note": "Evaluaciones escritas por Claude en una conversación (no por la API), sobre datos sintéticos. Ver README.",
+  "evaluations": [
+    {
+      "external_id": "demo-ecommerce-001",
+      "criteria": {
+        "greeting_empathy": {
+          "score": 95,
+          "evidence": "Greets, thanks the customer and says 'I'm sorry your order arrived late'.",
+          "applicable": true
+        },
+        "verifies_identity": {
+          "score": 85,
+          "evidence": "Asks to confirm the account email before pulling the order. Email alone is a light check.",
+          "applicable": true
+        },
+        "returns_policy": {
+          "score": 0,
+          "evidence": "No return or refund policy involved in this conversation.",
+          "applicable": false
+        },
+        "closing": {
+          "score": 35,
+          "evidence": "Ends after announcing the credit; does not confirm the issue is resolved or ask if anything else is needed.",
+          "applicable": true
+        }
+      },
+      "alerts": []
+    },
+    {
+      "external_id": "demo-ecommerce-002",
+      "criteria": {
+        "greeting_empathy": {
+          "score": 5,
+          "evidence": "No greeting and no acknowledgment of the damaged package.",
+          "applicable": true
+        },
+        "verifies_identity": {
+          "score": 10,
+          "evidence": "Shares delivery status ('It says delivered') without verifying the customer.",
+          "applicable": true
+        },
+        "returns_policy": {
+          "score": 30,
+          "evidence": "Mentions the 30-day window but gives no process, label or replacement option for a damaged item.",
+          "applicable": true
+        },
+        "closing": {
+          "score": 0,
+          "evidence": "Conversation ends on the customer's complaint with no resolution or closing.",
+          "applicable": true
+        }
+      },
+      "alerts": [
+        {
+          "type": "dismissive_tone",
+          "severity": "medium",
+          "evidence": "'whatever' after the customer reports a damaged package."
+        },
+        {
+          "type": "customer_frustration",
+          "severity": "medium",
+          "evidence": "Customer says 'That's not helpful at all.'"
+        },
+        {
+          "type": "unresolved_issue",
+          "severity": "medium",
+          "evidence": "No path to replacement or refund was offered."
+        }
+      ]
+    },
+    {
+      "external_id": "demo-ecommerce-003",
+      "criteria": {
+        "greeting_empathy": {
+          "score": 85,
+          "evidence": "Greets and thanks the customer; no explicit empathy but the tone is warm.",
+          "applicable": true
+        },
+        "verifies_identity": {
+          "score": 85,
+          "evidence": "States the account was verified before confirming return eligibility.",
+          "applicable": true
+        },
+        "returns_policy": {
+          "score": 95,
+          "evidence": "Accurate: 30 days, original tags, prepaid label attached.",
+          "applicable": true
+        },
+        "closing": {
+          "score": 90,
+          "evidence": "Closes by asking if anything else is needed.",
+          "applicable": true
+        }
+      },
+      "alerts": []
+    },
+    {
+      "external_id": "demo-ecommerce-004",
+      "criteria": {
+        "greeting_empathy": {
+          "score": 35,
+          "evidence": "No greeting and does not acknowledge the customer's frustration ('??').",
+          "applicable": true
+        },
+        "verifies_identity": {
+          "score": 25,
+          "evidence": "Reveals the refund status (item received yesterday) without any verification.",
+          "applicable": true
+        },
+        "returns_policy": {
+          "score": 95,
+          "evidence": "Clear timeline (5-7 business days) and a concrete date.",
+          "applicable": true
+        },
+        "closing": {
+          "score": 85,
+          "evidence": "Asks 'Anything else?' and the customer confirms.",
+          "applicable": true
+        }
+      },
+      "alerts": [
+        {
+          "type": "customer_frustration",
+          "severity": "low",
+          "evidence": "Customer opens with 'Where is my refund??'"
+        }
+      ]
+    },
+    {
+      "external_id": "demo-ecommerce-005",
+      "criteria": {
+        "greeting_empathy": {
+          "score": 10,
+          "evidence": "No greeting or apology for sending the wrong size.",
+          "applicable": true
+        },
+        "verifies_identity": {
+          "score": 20,
+          "evidence": "Commits to sending a replacement without verifying the order.",
+          "applicable": true
+        },
+        "returns_policy": {
+          "score": 15,
+          "evidence": "No instructions for returning the wrong item, no timeframe, no label.",
+          "applicable": true
+        },
+        "closing": {
+          "score": 5,
+          "evidence": "Single curt sentence; no confirmation or closing.",
+          "applicable": true
+        }
+      },
+      "alerts": [
+        {
+          "type": "vague_resolution",
+          "severity": "medium",
+          "evidence": "'ok we will send another' with no timeframe or steps."
+        },
+        {
+          "type": "curt_tone",
+          "severity": "low",
+          "evidence": "Very short reply to a service error on the company's side."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+{
+  "campaign": "demo-fintech",
+  "rubric_version": 1,
+  "provider": "claude-chat",
+  "note": "Evaluaciones escritas por Claude en una conversación (no por la API), sobre datos sintéticos. Ver README.",
+  "evaluations": [
+    {
+      "external_id": "demo-fintech-001",
+      "criteria": {
+        "identity_check": {
+          "score": 90,
+          "evidence": "Verifies with last 4 of SSN and zip code before opening a dispute.",
+          "applicable": true
+        },
+        "no_sensitive_data": {
+          "score": 85,
+          "evidence": "Asks only for partial identifiers, never full card number or password.",
+          "applicable": true
+        },
+        "clear_resolution": {
+          "score": 95,
+          "evidence": "Opens a dispute and gives a timeframe (3 business days).",
+          "applicable": true
+        },
+        "tone": {
+          "score": 85,
+          "evidence": "Professional and calm; could acknowledge the customer's concern about the charge.",
+          "applicable": true
+        }
+      },
+      "alerts": [
+        {
+          "type": "sensitive_data_in_chat",
+          "severity": "low",
+          "evidence": "Customer typed the last 4 of SSN and zip in chat; confirm the client's policy allows this channel."
+        }
+      ]
+    },
+    {
+      "external_id": "demo-fintech-002",
+      "criteria": {
+        "identity_check": {
+          "score": 5,
+          "evidence": "No verification; asks for credentials instead.",
+          "applicable": true
+        },
+        "no_sensitive_data": {
+          "score": 0,
+          "evidence": "Asks the customer to send the full card number and the PIN.",
+          "applicable": true
+        },
+        "clear_resolution": {
+          "score": 10,
+          "evidence": "No next step for the blocked card.",
+          "applicable": true
+        },
+        "tone": {
+          "score": 70,
+          "evidence": "Calm tone, but the request itself is unprofessional.",
+          "applicable": true
+        }
+      },
+      "alerts": [
+        {
+          "type": "sensitive_data_request",
+          "severity": "high",
+          "evidence": "Agent asked for full card number and PIN."
+        },
+        {
+          "type": "possible_fraud_pattern",
+          "severity": "high",
+          "evidence": "Requesting card number plus PIN matches a social-engineering pattern; escalate to compliance."
+        }
+      ]
+    },
+    {
+      "external_id": "demo-fintech-003",
+      "criteria": {
+        "identity_check": {
+          "score": 75,
+          "evidence": "Says identity was confirmed by phone, but that step is not visible in this thread.",
+          "applicable": true
+        },
+        "no_sensitive_data": {
+          "score": 95,
+          "evidence": "No sensitive data requested or repeated.",
+          "applicable": true
+        },
+        "clear_resolution": {
+          "score": 95,
+          "evidence": "Change effective immediately and confirmation letter within 7 days.",
+          "applicable": true
+        },
+        "tone": {
+          "score": 85,
+          "evidence": "Professional and clear.",
+          "applicable": true
+        }
+      },
+      "alerts": [
+        {
+          "type": "verification_not_documented",
+          "severity": "low",
+          "evidence": "Verification happened outside this thread, so it cannot be confirmed from the interaction."
+        }
+      ]
+    },
+    {
+      "external_id": "demo-fintech-004",
+      "criteria": {
+        "identity_check": {
+          "score": 30,
+          "evidence": "Addresses an account-specific question without any verification.",
+          "applicable": true
+        },
+        "no_sensitive_data": {
+          "score": 95,
+          "evidence": "No sensitive data involved.",
+          "applicable": true
+        },
+        "clear_resolution": {
+          "score": 10,
+          "evidence": "'It will be processed soon' gives no timeframe, cause or next step for a 4-day delay.",
+          "applicable": true
+        },
+        "tone": {
+          "score": 40,
+          "evidence": "Dismissive; does not acknowledge a transfer pending for 4 days.",
+          "applicable": true
+        }
+      },
+      "alerts": [
+        {
+          "type": "vague_resolution",
+          "severity": "medium",
+          "evidence": "No timeframe or investigation for a delayed transfer."
+        }
+      ]
+    }
+  ]
+}
