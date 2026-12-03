@@ -149,7 +149,7 @@ DEMO_CAMPAIGNS: list[dict[str, Any]] = [
     {
         "slug": "demo-ecommerce",
         "name": "Tienda Demo (e-commerce)",
-        "branding": {"primary_color": "#0f766e"},
+        "branding": {"primary_color": "#419ebd"},
         "department": "Customer Support",
         "rubric_file": "ecommerce_rubric.csv",
         "channels": ["chat", "ticket"],
@@ -205,7 +205,7 @@ DEMO_CAMPAIGNS: list[dict[str, Any]] = [
     {
         "slug": "demo-fintech",
         "name": "Fintech Demo",
-        "branding": {"primary_color": "#c2410c"},
+        "branding": {"primary_color": "#f7ad1a"},
         "department": "Fintech Operations",
         "rubric_file": "fintech_rubric.csv",
         "channels": ["chat", "ticket"],
@@ -312,7 +312,7 @@ def _seed_staff_and_pending(db: Session, password: str, log: list[str]) -> None:
             description="Demo request waiting for a manager's approval.",
             channels=["chat"],
             language="en",
-            primary_color="#6d28d9",
+            primary_color="#063f5c",
         )
         filename = "healthcare_rubric.txt"
         workflow.store_upload_and_analyze(

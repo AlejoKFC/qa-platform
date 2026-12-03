@@ -1,4 +1,4 @@
-import { ChangeEvent, FormEvent, useEffect, useState } from "react";
+import { ChangeEvent, CSSProperties, FormEvent, useEffect, useState } from "react";
 import {
   Basics,
   CampaignDetail,
@@ -16,7 +16,10 @@ type Props = { token: string; campaignId: number | null; onExit: () => void };
 type Step = 1 | 2 | 3 | 4;
 
 const STEPS = ["Basics", "Rubric", "Review and send"];
-const EMPTY: Basics = { name: "", department: "", description: "", channels: ["chat"], language: "en", primary_color: "#28285b" };
+// Curated accent colors: the brand palette first, then distinct hues that stay readable on white.
+const PRESET_COLORS = ["#419ebd", "#063f5c", "#f7ad1a", "#2a9d8f", "#6c63d9", "#e76f51", "#3d8b5f", "#5b6f7c"];
+const DEFAULT_COLOR = PRESET_COLORS[0];
+const EMPTY: Basics = { name: "", department: "", description: "", channels: ["chat"], language: "en", primary_color: DEFAULT_COLOR };
 const ACCEPT = ".csv,.xlsx,.json,.txt,.md,.docx,.pdf";
 
 export default function CampaignWizard({ token, campaignId, onExit }: Props) {
@@ -153,7 +156,7 @@ export default function CampaignWizard({ token, campaignId, onExit }: Props) {
                 <option value="en">English</option><option value="es">Spanish</option>
               </select>
             </label>
-            <label className="field">Accent color<input type="color" value={basics.primary_color ?? "#28285b"} onChange={(e) => setBasics({ ...basics, primary_color: e.target.value })} /></label>
+            <ColorPicker value={basics.primary_color ?? DEFAULT_COLOR} onChange={(color) => setBasics({ ...basics, primary_color: color })} />
           </div>
           <div className="action-row">
             <button type="submit" className="primary" disabled={busy || basics.channels.length === 0}>{busy ? "Saving…" : "Save and continue"}</button>
@@ -169,9 +172,9 @@ export default function CampaignWizard({ token, campaignId, onExit }: Props) {
             columns works best. The rubric becomes the criteria the AI scores against on every conversation; the AI model itself
             is not retrained, and an analyst reviews every result.
           </p>
-          <label className="dropzone">
+          <label className={file ? "dropzone has-file" : "dropzone"}>
             <input type="file" accept={ACCEPT} onChange={pick} />
-            <span className="drop-icon" aria-hidden="true">⇪</span>
+            <span className="drop-icon" aria-hidden="true">{file ? <CheckIcon /> : <UploadIcon />}</span>
             <strong>{file ? file.name : "Choose a rubric file"}</strong>
             <span className="meta">{file ? `${(file.size / 1024).toFixed(1)} KB` : "or drop it here"}</span>
           </label>
@@ -231,5 +234,59 @@ export default function CampaignWizard({ token, campaignId, onExit }: Props) {
         </section>
       )}
     </div>
+  );
+}
+
+function ColorPicker({ value, onChange }: { value: string; onChange: (color: string) => void }) {
+  const current = value.toLowerCase();
+  const isPreset = PRESET_COLORS.includes(current);
+  return (
+    <fieldset className="field wide">
+      <legend>Accent color</legend>
+      <div className="swatches" role="radiogroup" aria-label="Accent color">
+        {PRESET_COLORS.map((color) => (
+          <button
+            key={color}
+            type="button"
+            role="radio"
+            aria-checked={current === color}
+            aria-label={color}
+            title={color}
+            className="swatch"
+            style={{ "--sw": color } as CSSProperties}
+            onClick={() => onChange(color)}
+          />
+        ))}
+        <label
+          className="swatch custom"
+          role="radio"
+          aria-checked={!isPreset}
+          title="Custom color"
+          style={{ "--sw": current } as CSSProperties}
+        >
+          <span aria-hidden="true">+</span>
+          <input type="color" aria-label="Custom color" value={current} onChange={(e) => onChange(e.target.value.toLowerCase())} />
+        </label>
+        <span className="swatch-value">{current.toUpperCase()}</span>
+      </div>
+    </fieldset>
+  );
+}
+
+function UploadIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 16V4" />
+      <path d="m6 10 6-6 6 6" />
+      <path d="M4 20h16" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </svg>
   );
 }

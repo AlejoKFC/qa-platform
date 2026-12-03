@@ -4,7 +4,7 @@ import Login from "./Login";
 import Workspace from "./Workspace";
 
 const TOKEN_KEY = "qa_token";
-const DEFAULT_CAMPAIGN_COLOR = "#36506b";
+const DEFAULT_CAMPAIGN_COLOR = "#419ebd";
 
 // Solo se aceptan colores #rrggbb: el valor viene de la BD y se usa dentro de CSS.
 const safeCampaignColor = (color?: string) => (color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : DEFAULT_CAMPAIGN_COLOR);

@@ -1,28 +1,61 @@
 /*
-  Paleta de la plataforma, tomada de una captura de hirehoratio.com (muestreo de píxeles).
-  Es el ÚNICO archivo que hay que tocar para ajustar la marca.
+  Design tokens. This is the ONLY file to touch to adjust the brand.
 
-  Los verdes/ámbar/rojos de estado de abajo NO vienen de la marca: son semánticos.
-  Si el equipo de diseño de Horatio tiene una guía de marca, esos valores prevalecen.
+  Brand palette (in order of lightness):
+    #9fe7f5  sky    – soft highlights, selected rows, quotes
+    #419ebd  ocean  – interactive accents: focus ring, active tab, links underline, bars
+    #063f5c  deep   – header, primary buttons, headings
+    #f7ad1a  amber  – single warm accent: top rank, badges, notices
+
+  Status colors (good / warn / bad) are semantic, not brand: they must stay readable as text.
 */
 :root {
-  --brand: #28285b;        /* índigo del panel principal: cabecera y botón principal */
-  --brand-deep: #131834;   /* azul noche de la barra superior */
-  --brand-ink: #ffffff;    /* texto sobre --brand */
-  --paper: #f8f9fc;        /* fondo general (el de la página de Horatio) */
-  --panel: #ffffff;        /* paneles y campos */
-  --tint: #edf3ff;         /* azul muy claro: hover y filas seleccionadas */
-  --ink: #111827;          /* texto principal */
-  --muted: #4f5668;        /* texto secundario */
-  --line: #e2e8f0;         /* bordes */
+  /* Brand */
+  --sky: #9fe7f5;
+  --ocean: #419ebd;
+  --deep: #063f5c;
+  --amber: #f7ad1a;
 
-  --accent-coral: #ff5c5c; /* acentos de marca (barras, alertas) */
-  --accent-yellow: #ffdc64;
-  --accent-blue: #a0b9fc;  /* azul periwinkle del círculo de la portada */
+  /* Roles */
+  --brand: var(--deep);
+  --brand-deep: #042f45;
+  --brand-ink: #ffffff;
+  --accent: var(--ocean);
+  --highlight: var(--amber);
 
-  --danger: #c42b2b;       /* rojo legible como texto (el coral de marca es muy claro) */
-  --danger-bg: #fff0f0;
-  --score-good: #1d6b46;
+  /* Surfaces and text */
+  --paper: #f5f8fa;
+  --panel: #ffffff;
+  --tint: #eef9fc;          /* sky at ~18% on white: hover and selected rows */
+  --tint-strong: #d6f4fb;   /* sky at ~40%: pressed / current */
+  --ink: #0d2433;
+  --muted: #5b6f7c;
+  --line: #e4ecf1;
+  --line-strong: #cfdde5;
+
+  /* Status (readable as text on white) */
+  --danger: #c0392b;
+  --danger-bg: #fdf1ef;
+  --score-good: #1f7a50;
+  --good-bg: #eaf6ef;
   --score-warn: #8a5a00;
-  --score-bad: #c42b2b;
+  --warn-bg: #fff6e0;
+  --score-bad: #c0392b;
+
+  /* Shape: soft corners, light borders, almost-flat shadows */
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 1px 2px rgba(6, 63, 92, 0.06);
+  --shadow: 0 1px 2px rgba(6, 63, 92, 0.05), 0 4px 14px rgba(6, 63, 92, 0.06);
+  --shadow-lg: 0 2px 6px rgba(6, 63, 92, 0.06), 0 12px 32px rgba(6, 63, 92, 0.1);
+
+  /* Motion (Emil Kowalski's curves). UI stays under 300 ms. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --dur-press: 140ms;
+  --dur-fast: 180ms;
+  --dur: 240ms;
+  --dur-slow: 320ms;
 }
