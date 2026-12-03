@@ -35,8 +35,7 @@ Analistas demo: `analista.ecommerce` y `analista.fintech`. La interfaz completa 
 ## Correrlo sin instalar nada (GitHub Codespaces)
 
 Si no tienes Docker en tu computador, puedes levantar todo en la nube con GitHub Codespaces
-(VS Code en el navegador, ya trae Docker). Las cuentas personales tienen una cuota gratis
-mensual: apaga el Codespace cuando no lo uses.
+(VS Code en el navegador, ya trae Docker). 
 
 ### 1. Abrir el Codespace
 
