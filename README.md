@@ -240,7 +240,7 @@ Sin esa línea base no se calcula ahorro (el 300 del ejemplo es solo un ejemplo)
 ## Paleta
 
 Los colores base (índigo `#28285b`, azul noche `#131834`, fondo `#f8f9fc`, acentos coral `#ff5c5c`,
-amarillo `#ffdc64` y azul `#a0b9fc`) se muestrearon de una captura de hirehoratio.com. Viven en
+amarillo `#ffdc64` y azul `#a0b9fc`) Viven en
 `frontend/src/theme.css`, el único archivo que hay que tocar para ajustar la marca. Los colores de
 estado del puntaje (verde, ámbar, rojo) son semánticos y no vienen de la marca. Si Horatio tiene una
 guía de marca oficial, esa prevalece.
