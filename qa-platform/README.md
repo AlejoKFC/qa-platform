@@ -29,6 +29,115 @@ Analistas demo: `analista.ecommerce` y `analista.fintech`. La interfaz completa 
 - API y documentación: http://localhost:8000/docs
 - Usuarios demo (clave `DEMO_PASSWORD`, por defecto `demo-1234-only`):
   `analista.ecommerce` y `analista.fintech`. Cada uno ve solo su campaña.
+- Portal de staff (desarrolladores y managers): agrega `#/staff` a la URL del frontend.
+  Usuarios `dev.demo` y `manager.demo`, misma clave demo.
+
+## Correrlo sin instalar nada (GitHub Codespaces)
+
+Si no tienes Docker en tu computador, puedes levantar todo en la nube con GitHub Codespaces
+(VS Code en el navegador, ya trae Docker). Las cuentas personales tienen una cuota gratis
+mensual: apaga el Codespace cuando no lo uses.
+
+### 1. Abrir el Codespace
+
+En el repo: botón verde **Code** → pestaña **Codespaces** → **Create codespace on main**.
+Todos los comandos siguientes se corren en la terminal del Codespace, **en la carpeta donde está
+`docker-compose.yml`** (verifícalo con `ls`).
+
+### 2. Crear el `.env`
+
+```bash
+cp .env.example .env
+SECRET=$(openssl rand -hex 32)
+sed -i "s/REPLACE_ME_with_output_of_openssl_rand_hex_32/$SECRET/" .env
+sed -i "s/REPLACE_ME_db_password/MiClaveDemo123/g" .env
+sed -i "s#^CORS_ORIGINS=.*#CORS_ORIGINS=https://${CODESPACE_NAME}-5173.app.github.dev#" .env
+```
+
+Si sale `cp: cannot stat '.env.example'`, primero busca el archivo con
+`find . -name ".env.example" -not -path "*/node_modules/*"`:
+
+- Si aparece dentro de una subcarpeta (por ejemplo `./qa-platform/.env.example`), entra con
+  `cd qa-platform` y repite el paso.
+- Si no aparece, créalo directamente (reemplaza todo el paso 2):
+
+```bash
+cat > .env <<EOF
+POSTGRES_USER=qa
+POSTGRES_PASSWORD=MiClaveDemo123
+POSTGRES_DB=qa_platform
+DATABASE_URL=postgresql+psycopg://qa:MiClaveDemo123@db:5432/qa_platform
+JWT_SECRET=$(openssl rand -hex 32)
+JWT_EXPIRE_MINUTES=60
+CORS_ORIGINS=https://${CODESPACE_NAME}-5173.app.github.dev
+DEMO_PASSWORD=demo-1234-only
+AI_PROVIDER=mock
+AI_MODEL=
+ANTHROPIC_API_KEY=
+AI_MAX_CHARS=6000
+AI_MAX_EVALS_PER_RUN=50
+EOF
+```
+
+### 3. Apuntar el frontend a la URL del Codespace
+
+En Codespaces el navegador no está en la misma máquina que la API, así que `localhost:8000` no
+sirve. Este archivo solo vive en el Codespace (no lo subas al repo):
+
+```bash
+cat > docker-compose.override.yml <<EOF
+services:
+  frontend:
+    environment:
+      VITE_API_URL: https://${CODESPACE_NAME}-8000.app.github.dev
+EOF
+```
+
+### 4. Levantar los contenedores y cargar los datos demo
+
+Primero levanta todo y espera a que termine (la primera vez tarda unos minutos):
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+`db`, `backend` y `frontend` deben aparecer como `running` / `Up`. Si el backend dice `Exited`,
+revisa `docker compose logs backend`.
+
+Luego carga los datos demo (estas líneas se pueden pegar todas juntas):
+
+```bash
+docker compose exec backend python -m app.cli seed-demo
+docker compose exec backend python -m app.cli import-evaluations --campaign demo-ecommerce --file data/evaluations/demo-ecommerce.claude-chat.json
+docker compose exec backend python -m app.cli import-evaluations --campaign demo-fintech --file data/evaluations/demo-fintech.claude-chat.json
+docker compose exec backend python -m app.cli evaluate --campaign demo-ecommerce --limit 50
+docker compose exec backend python -m app.cli evaluate --campaign demo-fintech --limit 50
+```
+
+### 5. Abrir la página
+
+1. Abre la pestaña **Ports** (al lado de Terminal).
+2. Clic derecho en el puerto **8000** → **Port Visibility** → **Public**. Sin esto el login falla,
+   porque el navegador no deja que el frontend llame a una API privada.
+3. En el puerto **5173**, clic en el globo 🌐 para abrir la web.
+
+Usuarios demo (clave `demo-1234-only`): `analista.ecommerce`, `analista.fintech`; portal de
+staff en `#/staff` con `dev.demo` y `manager.demo`.
+
+### Problemas conocidos
+
+- **"Blocked request. This host is not allowed"**: protección de Vite 6. Deja
+  `frontend/vite.config.ts` así y vuelve a correr `docker compose up -d --build`:
+
+  ```ts
+  export default defineConfig({
+    plugins: [react()],
+    server: { port: 5173, allowedHosts: [".app.github.dev"] },
+  });
+  ```
+
+- **Apagarlo**: github.com/codespaces → **⋯** → **Stop codespace**, para no gastar la cuota.
 
 ## Administración (sin rol admin en la app)
 
