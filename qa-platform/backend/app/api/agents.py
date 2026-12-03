@@ -29,5 +29,5 @@ def ranking(user: CurrentUser, db: DbSession) -> RankingOut:
 def profile(agent_id: int, user: CurrentUser, db: DbSession) -> AgentProfile:
     result = agent_service.agent_profile(db, user.campaign_id, agent_id)
     if result is None:
-        raise HTTPException(404, "Agente no encontrado")  # también si es de otra campaña
+        raise HTTPException(404, "Agent not found")  # también si es de otra campaña
     return result

@@ -159,7 +159,9 @@ def import_evaluations(
             continue
         try:
             output = validate_output(
-                {"criteria": entry.get("criteria"), "alerts": entry.get("alerts", [])}, criteria
+                {"criteria": entry.get("criteria"), "alerts": entry.get("alerts", [])},
+                criteria,
+                interaction.content,
             )
         except ValueError as error:
             summary.errors.append(f"{external_id}: {str(error)[:150]}")

@@ -20,7 +20,11 @@ class InteractionSummary(BaseModel):
 
 class CriterionView(BaseModel):
     id: str
+    name: str
     description: str
+    source: str | None = None  # cita textual del documento de rúbrica de la empresa
+    source_ref: str | None = None
+    quotes: list[str] = []  # fragmentos textuales de la conversación que respaldan el puntaje
     weight: float
     critical: bool
     score: int | None
@@ -35,6 +39,7 @@ class EvaluationOut(BaseModel):
     final_total: float | None = None
     rubric_version: int
     provider: str
+    rubric_source_filename: str | None = None
     review_seconds: int | None = None
     review_note: str | None = None
     criteria: list[CriterionView]

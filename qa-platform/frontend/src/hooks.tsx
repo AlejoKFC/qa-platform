@@ -40,6 +40,15 @@ export function useDebounced<T>(value: T, ms: number): T {
 export const scoreClass = (score: number) => (score >= 80 ? "good" : score >= 60 ? "warn" : "bad");
 
 export const formatDate = (iso: string) =>
-  new Date(iso).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" });
+  new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 
 export const CHANNEL_LABEL = { chat: "Chat", ticket: "Ticket" } as const;
+
+export const STATUS_LABEL = {
+  pending: "To review",
+  on_hold: "Kept in review",
+  approved: "Approved",
+  corrected: "Corrected",
+} as const;
+
+export const prettify = (id: string) => id.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());

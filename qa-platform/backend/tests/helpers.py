@@ -125,3 +125,15 @@ def add_evaluated(
     )
     db.commit()
     return interaction
+
+
+def make_staff(db: Session, username: str, role: str) -> None:
+    from app.services.staff import create_staff
+
+    create_staff(db, username, PASSWORD, role, username.title())
+
+
+def staff_headers(client: TestClient, username: str) -> dict[str, str]:
+    response = client.post("/staff/auth/login", json={"username": username, "password": PASSWORD})
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}

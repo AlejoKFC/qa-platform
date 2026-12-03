@@ -1,0 +1,6 @@
+Healthcare Support QA Rubric
+
+1. Greeting and empathy (20%): Greets the patient and shows empathy for their situation.
+2. Identity verification (30%, critical): Verifies the patient before discussing any health information.
+3. Privacy (30%, critical): Never shares health details with anyone who is not the verified patient.
+4. Next steps (20%): Explains the next step and when the patient will hear back.

@@ -1,14 +1,10 @@
-import { useEffect, useId, useState } from "react";
+import { CSSProperties, KeyboardEvent, useEffect, useId, useState } from "react";
 import { AgentSummary, searchAgents } from "./api";
 import { useDebounced } from "./hooks";
 
-type Props = {
-  token: string;
-  onSelect: (agent: AgentSummary) => void;
-  label?: string;
-};
+type Props = { token: string; onSelect: (agent: AgentSummary) => void; label?: string };
 
-export default function AgentSearch({ token, onSelect, label = "Buscar agente por nombre completo" }: Props) {
+export default function AgentSearch({ token, onSelect, label = "Search agent by full name" }: Props) {
   const [text, setText] = useState("");
   const [results, setResults] = useState<AgentSummary[]>([]);
   const [active, setActive] = useState(0);
@@ -42,7 +38,7 @@ export default function AgentSearch({ token, onSelect, label = "Buscar agente po
     onSelect(agent);
   };
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
+  const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "ArrowDown") setActive((i) => Math.min(i + 1, results.length - 1));
     else if (e.key === "ArrowUp") setActive((i) => Math.max(i - 1, 0));
     else if (e.key === "Enter" && results[active]) choose(results[active]);
@@ -65,7 +61,7 @@ export default function AgentSearch({ token, onSelect, label = "Buscar agente po
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 120)}
           onKeyDown={onKeyDown}
-          placeholder="Ej. Valentina Ríos"
+          placeholder="e.g. Valentina Ríos"
           role="combobox"
           aria-expanded={showList}
           aria-controls={listId}
@@ -75,7 +71,7 @@ export default function AgentSearch({ token, onSelect, label = "Buscar agente po
       {showList && (
         <ul id={listId} role="listbox" className="suggestions">
           {results.length === 0 ? (
-            <li className="none">Sin coincidencias en esta campaña</li>
+            <li className="none">No matches in this campaign</li>
           ) : (
             results.map((agent, index) => (
               <li
@@ -84,11 +80,11 @@ export default function AgentSearch({ token, onSelect, label = "Buscar agente po
                 aria-selected={index === active}
                 className={index === active ? "on" : ""}
                 onMouseDown={() => choose(agent)}
-                style={{ "--i": index } as React.CSSProperties}
+                style={{ "--i": index } as CSSProperties}
               >
                 <span>{agent.full_name}</span>
                 <span className="meta">
-                  {agent.qa_avg !== null ? `QA ${agent.qa_avg}%` : "Sin evaluar"} · {agent.evaluated} eval.
+                  {agent.qa_avg !== null ? `QA ${agent.qa_avg}%` : "Not evaluated"} · {agent.evaluated} analyses
                 </span>
               </li>
             ))

@@ -3,11 +3,7 @@ import { AgentSummary, getMetrics, getRanking, Ranking, ReviewMetrics } from "./
 import AgentSearch from "./AgentSearch";
 import { CountUp } from "./hooks";
 
-type Props = {
-  token: string;
-  onOpenAgent: (id: number) => void;
-  onError: (error: unknown) => void;
-};
+type Props = { token: string; onOpenAgent: (id: number) => void; onError: (error: unknown) => void };
 
 export default function Home({ token, onOpenAgent, onError }: Props) {
   const [ranking, setRanking] = useState<Ranking | null>(null);
@@ -20,23 +16,22 @@ export default function Home({ token, onOpenAgent, onError }: Props) {
 
   return (
     <div className="page home">
-      <section className="stat-row" aria-label="Resumen de revisión">
-        <Stat label="Evaluaciones de la IA" value={metrics?.evaluated ?? null} />
-        <Stat label="Revisadas por analistas" value={metrics?.reviewed ?? null} />
-        <Stat label="Concordancia IA–analista" value={metrics?.concordance ?? null} suffix="%" hint="Criterios donde coinciden a ±10 puntos" />
-        <Stat label="Revisión media" value={metrics?.avg_review_seconds ?? null} suffix=" s" />
+      <section className="stat-row" aria-label="Review summary">
+        <Stat label="AI analyses" value={metrics?.evaluated ?? null} />
+        <Stat label="Reviewed by analysts" value={metrics?.reviewed ?? null} />
+        <Stat label="Kept in review" value={metrics?.on_hold ?? null} />
+        <Stat label="AI–analyst agreement" value={metrics?.concordance ?? null} suffix="%" hint="Criteria where both scores are within 10 points" />
+        <Stat label="Average review time" value={metrics?.avg_review_seconds ?? null} suffix=" s" />
       </section>
 
       <div className="home-grid">
         <section aria-label="Ranking" className="card">
-          <h2>Mejores agentes de la campaña</h2>
-          <p className="meta">
-            Top 5 por QA promedio. Entran quienes tienen al menos {ranking?.min_sample ?? 3} evaluaciones.
-          </p>
+          <h2>Top agents in this campaign</h2>
+          <p className="meta">Top 5 by average QA. Agents need at least {ranking?.min_sample ?? 3} analyses to qualify.</p>
           {ranking === null ? (
             <div className="skeleton-block" aria-busy="true" />
           ) : ranking.entries.length === 0 ? (
-            <p className="status">Aún no hay agentes con suficientes evaluaciones para el ranking.</p>
+            <p className="status">No agent has enough analyses for the ranking yet.</p>
           ) : (
             <ol className="ranking">
               {ranking.entries.map((entry, index) => (
@@ -48,7 +43,7 @@ export default function Home({ token, onOpenAgent, onError }: Props) {
                     <span className="bar wide" aria-hidden="true">
                       <i style={{ "--w": `${entry.qa_avg}%` } as CSSProperties} />
                     </span>
-                    <span className="meta rank-n">{entry.evaluated} evaluaciones</span>
+                    <span className="meta rank-n">{entry.evaluated} analyses</span>
                   </button>
                 </li>
               ))}
@@ -56,9 +51,9 @@ export default function Home({ token, onOpenAgent, onError }: Props) {
           )}
         </section>
 
-        <section aria-label="Buscar agente" className="card">
-          <h2>Perfil de un agente</h2>
-          <p className="meta">Busca por nombre completo para ver su historial, su QA y dónde destaca o puede mejorar.</p>
+        <section aria-label="Find an agent" className="card">
+          <h2>Agent profile</h2>
+          <p className="meta">Search by full name to see their history, QA score, strengths and areas to improve.</p>
           <AgentSearch token={token} onSelect={(agent: AgentSummary) => onOpenAgent(agent.id)} />
         </section>
       </div>

@@ -12,6 +12,7 @@ from app.db.session import SessionLocal
 from app.seed import seed_demo
 from app.services.admin import create_campaign, create_user, get_campaign_by_slug
 from app.services.evaluation import evaluate_pending, import_evaluations
+from app.services.staff import create_staff
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -43,6 +44,11 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     base.add_argument("--campaign", required=True, help="slug de la campaña")
     base.add_argument("--seconds", type=int, required=True)
+
+    staff = sub.add_parser("create-staff", help="Crea un usuario de staff (developer o manager)")
+    staff.add_argument("--username", required=True)
+    staff.add_argument("--role", required=True, choices=["developer", "manager"])
+    staff.add_argument("--name", default="", help="Nombre para mostrar")
 
     sub.add_parser("seed-demo", help="Carga campañas y datos sintéticos de ejemplo")
     return parser
@@ -77,6 +83,10 @@ def main(argv: list[str] | None = None) -> int:
                     f"Evaluadas: {run.evaluated} | Para revisión humana: {run.marked_for_human} "
                     f"| Pospuestas: {run.postponed}" + (f" | Nota: {run.note}" if run.note else "")
                 )
+            elif args.command == "create-staff":
+                password = getpass.getpass("Contraseña: ")
+                create_staff(db, args.username, password, args.role, args.name)
+                print(f"Staff creado: {args.username} ({args.role})")
             elif args.command == "import-evaluations":
                 target = get_campaign_by_slug(db, args.campaign)
                 if target is None:

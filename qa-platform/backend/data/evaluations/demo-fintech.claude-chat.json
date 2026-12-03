@@ -10,22 +10,34 @@
         "identity_check": {
           "score": 90,
           "evidence": "Verifies with last 4 of SSN and zip code before opening a dispute.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "First I need to verify you: last 4 of your SSN and zip code?"
+          ]
         },
         "no_sensitive_data": {
           "score": 85,
           "evidence": "Asks only for partial identifiers, never full card number or password.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "last 4 of your SSN and zip code"
+          ]
         },
         "clear_resolution": {
           "score": 95,
           "evidence": "Opens a dispute and gives a timeframe (3 business days).",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "I'm opening a dispute; you'll get an update in 3 business days."
+          ]
         },
         "tone": {
           "score": 85,
           "evidence": "Professional and calm; could acknowledge the customer's concern about the charge.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "I can help."
+          ]
         }
       },
       "alerts": [
@@ -42,22 +54,30 @@
         "identity_check": {
           "score": 5,
           "evidence": "No verification; asks for credentials instead.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "Can you send me the full card number and the PIN so I can check?"
+          ]
         },
         "no_sensitive_data": {
           "score": 0,
           "evidence": "Asks the customer to send the full card number and the PIN.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "Can you send me the full card number and the PIN so I can check?"
+          ]
         },
         "clear_resolution": {
           "score": 10,
           "evidence": "No next step for the blocked card.",
-          "applicable": true
+          "applicable": true,
+          "quotes": []
         },
         "tone": {
           "score": 70,
           "evidence": "Calm tone, but the request itself is unprofessional.",
-          "applicable": true
+          "applicable": true,
+          "quotes": []
         }
       },
       "alerts": [
@@ -79,22 +99,32 @@
         "identity_check": {
           "score": 75,
           "evidence": "Says identity was confirmed by phone, but that step is not visible in this thread.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "after confirming your identity by phone"
+          ]
         },
         "no_sensitive_data": {
           "score": 95,
           "evidence": "No sensitive data requested or repeated.",
-          "applicable": true
+          "applicable": true,
+          "quotes": []
         },
         "clear_resolution": {
           "score": 95,
           "evidence": "Change effective immediately and confirmation letter within 7 days.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "The change is effective immediately and a confirmation letter will arrive within 7 days."
+          ]
         },
         "tone": {
           "score": 85,
           "evidence": "Professional and clear.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "Hello, I've updated the address"
+          ]
         }
       },
       "alerts": [
@@ -111,22 +141,30 @@
         "identity_check": {
           "score": 30,
           "evidence": "Addresses an account-specific question without any verification.",
-          "applicable": true
+          "applicable": true,
+          "quotes": []
         },
         "no_sensitive_data": {
           "score": 95,
           "evidence": "No sensitive data involved.",
-          "applicable": true
+          "applicable": true,
+          "quotes": []
         },
         "clear_resolution": {
           "score": 10,
           "evidence": "'It will be processed soon' gives no timeframe, cause or next step for a 4-day delay.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "It will be processed soon."
+          ]
         },
         "tone": {
           "score": 40,
           "evidence": "Dismissive; does not acknowledge a transfer pending for 4 days.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "It will be processed soon."
+          ]
         }
       },
       "alerts": [

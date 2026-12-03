@@ -23,21 +23,25 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_access_token(user_id: int) -> str:
+def create_access_token(subject_id: int, kind: str = "analyst") -> str:
+    """`kind` separa los mundos: un token de analista no sirve en el portal de staff ni al revés."""
     settings = get_settings()
     now = datetime.now(UTC)
     payload = {
-        "sub": str(user_id),
+        "sub": str(subject_id),
+        "kind": kind,
         "iat": now,
         "exp": now + timedelta(minutes=settings.jwt_expire_minutes),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
-def decode_access_token(token: str) -> int | None:
+def decode_access_token(token: str, kind: str = "analyst") -> int | None:
     settings = get_settings()
     try:
         payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        if payload.get("kind") != kind:
+            return None
         return int(payload["sub"])
     except (jwt.PyJWTError, KeyError, ValueError):
         return None

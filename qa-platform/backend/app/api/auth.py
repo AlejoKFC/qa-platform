@@ -13,5 +13,5 @@ def login(body: LoginRequest, db: DbSession) -> TokenResponse:
     user = authenticate(db, body.username, body.password)
     if user is None:
         # Mismo mensaje para "no existe" y "clave incorrecta": no revela qué usuarios existen.
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Usuario o contraseña incorrectos")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect username or password")
     return TokenResponse(access_token=create_access_token(user.id))

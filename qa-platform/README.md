@@ -1,4 +1,4 @@
-# Plataforma de QA con IA supervisada (MVP)
+# Plataforma de QA con IA supervisada (MVP) — interfaz en inglés
 
 Plataforma interna para evaluar chats y emails con una rúbrica por campaña (cliente), donde la IA
 propone y el analista aprueba. **Estado actual:** base técnica (login por campaña, aislamiento de
@@ -22,6 +22,8 @@ docker compose exec backend python -m app.cli import-evaluations --campaign demo
 docker compose exec backend python -m app.cli evaluate --campaign demo-ecommerce --limit 50
 docker compose exec backend python -m app.cli evaluate --campaign demo-fintech --limit 50
 ```
+
+Analistas demo: `analista.ecommerce` y `analista.fintech`. La interfaz completa está en inglés.
 
 - Frontend: http://localhost:5173
 - API y documentación: http://localhost:8000/docs
@@ -67,6 +69,38 @@ docker compose exec backend python -m app.cli import-evaluations --campaign demo
 Cada evaluación guarda su origen (`provider = claude-chat`). **No es una integración automática ni
 un resultado de producción:** es una muestra de 9 casos sintéticos, no determinista, pensada para
 probar el flujo. Nunca pegues datos reales de clientes en un chat.
+
+## Portal de staff (developers y managers)
+
+Entra por `http://localhost:5173/#/staff` (enlace "Developer access" en el login de analistas). Es un
+portal aparte, con sesiones separadas: un token de analista no sirve en staff y al revés. **Staff nunca
+ve conversaciones de clientes**, solo la configuración de las campañas.
+
+- **Developer:** ve el menú con todas las campañas, entra a cada una, y crea una nueva con un
+  asistente de 3 pasos: (1) datos básicos, (2) subir la rúbrica de la empresa y analizarla (si falla:
+  mensaje, pistas, reintentar o subir otro archivo), (3) revisar los criterios extraídos y enviar la
+  solicitud. Queda **pendiente de aprobación**. Los borradores se guardan en el servidor.
+- **Manager:** pestaña "Approvals": aprueba o pide cambios (con nota). **No puede aprobar su propia
+  solicitud.** Al aprobar nace la rúbrica activa y se pueden crear cuentas de analistas.
+- Usuarios demo: `dev.demo` y `manager.demo` (clave `DEMO_PASSWORD`). Hay una campaña "Healthcare Demo"
+  ya pendiente de aprobación.
+- Staff por línea de comandos: `python -m app.cli create-staff --username ... --role developer|manager`.
+- Archivos de ejemplo para probar el asistente: `backend/data/rubrics/` (CSV, TXT).
+
+**Qué significa "analizar la rúbrica":** la rúbrica se convierte en criterios estructurados (nombre,
+descripción, peso, crítico) con una **cita textual** del archivo de la empresa, y se usa como
+instrucciones en cada evaluación. **No se entrena ni ajusta ningún modelo.** CSV, XLSX y JSON se leen de
+forma determinista; TXT/DOCX/PDF con criterios numerados como `1. Nombre (25%, critical): descripción`
+también. Texto libre sin ese formato requiere un proveedor de IA real (`AI_PROVIDER=anthropic`, sin
+probar); con el simulador se rechaza con un mensaje claro.
+
+## Análisis de la IA en cada conversación
+
+Cada conversación tiene dos pestañas: **Conversation** (con los fragmentos problemáticos resaltados) y
+**AI analysis** (puntaje, el porqué, evidencia textual y la **cita de la rúbrica** de la empresa usada).
+Las citas de la conversación se verifican en código: si el modelo cita algo que no está textualmente en
+una línea, se descarta y no se resalta. El analista puede **aprobar**, **corregir** o **mantener en
+revisión** (con nota obligatoria; el tiempo en espera no cuenta como revisión).
 
 ## Navegación, agentes y ranking
 

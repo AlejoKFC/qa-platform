@@ -124,3 +124,32 @@ def test_not_applicable_criteria_do_not_weigh_in_the_total() -> None:
     result = evaluate(FakeProvider([reply]), CRITERIA, "chat", GOOD, 6000)
     assert result.total == 80.0  # solo cuenta el criterio que aplica
     assert not result.alerts  # un crítico que no aplica no dispara alerta
+
+
+def test_quotes_must_appear_verbatim_on_a_single_line() -> None:
+    reply = json.dumps(
+        {
+            "criteria": {
+                "verifies_identity": {
+                    "score": 90,
+                    "evidence": "x",
+                    "quotes": [
+                        "Let me verify your account first.",
+                        "an invented sentence",
+                        "first.\nAgent: Anything",
+                    ],
+                },
+                "closing": {
+                    "score": 80,
+                    "evidence": "y",
+                    "quotes": ["ANYTHING ELSE I can help with?"],
+                },
+            },
+            "alerts": [],
+        }
+    )
+    result = evaluate(FakeProvider([reply]), CRITERIA, "chat", GOOD, 6000)
+    assert result.scores["verifies_identity"].quotes == ["Let me verify your account first."]
+    assert result.scores["closing"].quotes == [
+        "ANYTHING ELSE I can help with?"
+    ]  # mayúsculas no importan

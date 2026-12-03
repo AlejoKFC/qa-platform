@@ -12,4 +12,6 @@ def authenticate(db: Session, username: str, password: str) -> User | None:
         return None
     if not verify_password(password, user.password_hash) or not user.is_active:
         return None
+    if user.campaign.status != "active":
+        return None  # la campaña aún no fue aprobada (o fue rechazada)
     return user

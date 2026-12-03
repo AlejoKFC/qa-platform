@@ -4,6 +4,7 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+extend-exclude = ["alembic/versions"]  # migraciones: se conservan como las generó Alembic
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
@@ -12,3 +13,7 @@ select = ["E", "F", "I", "UP", "B"]
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["openpyxl.*", "docx.*", "pypdf.*"]
+ignore_missing_imports = true

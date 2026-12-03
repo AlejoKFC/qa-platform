@@ -1,0 +1,5 @@
+ID,Criterion,Description,Weight,Critical
+greeting_empathy,Greeting and empathy,Greets the customer and acknowledges the issue with empathy,25,No
+verifies_identity,Identity verification,Verifies the customer before sharing order details,30,Yes
+returns_policy,Returns policy,Explains the returns policy accurately when it applies,25,No
+closing,Closing,Confirms resolution and closes politely,20,No

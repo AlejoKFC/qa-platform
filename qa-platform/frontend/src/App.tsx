@@ -48,7 +48,7 @@ export default function App() {
       .then(setMe)
       .catch((err: unknown) => {
         if (err instanceof ApiError && err.status === 401) signOut();
-        else setError(err instanceof Error ? err.message : "Error inesperado");
+        else setError(err instanceof Error ? err.message : "Unexpected error");
       });
   }, [token]);
 
@@ -65,7 +65,7 @@ export default function App() {
         <Workspace token={token} me={me} onSignOut={signOut} />
       ) : (
         <p className="status" role="status">
-          {error ?? "Cargando tu campaña…"}
+          {error ?? "Loading your campaign…"}
         </p>
       )}
     </div>

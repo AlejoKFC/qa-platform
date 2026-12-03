@@ -77,7 +77,11 @@ def evaluation_view(evaluation: Evaluation, rubric: Rubric) -> EvaluationOut:
     criteria = [
         CriterionView(
             id=item["id"],
+            name=item.get("name") or item["id"].replace("_", " ").capitalize(),
             description=item["description"],
+            source=item.get("source"),
+            source_ref=item.get("source_ref"),
+            quotes=evaluation.ai_scores.get(item["id"], {}).get("quotes", []),
             weight=item["weight"],
             critical=item.get("critical", False),
             score=evaluation.ai_scores.get(item["id"], {}).get("score"),
@@ -93,6 +97,7 @@ def evaluation_view(evaluation: Evaluation, rubric: Rubric) -> EvaluationOut:
         final_total=evaluation.final_total,
         rubric_version=rubric.version,
         provider=evaluation.provider,
+        rubric_source_filename=rubric.source_filename,
         review_seconds=evaluation.review_seconds,
         review_note=evaluation.review_note,
         criteria=criteria,
@@ -109,7 +114,7 @@ def get_interaction(interaction_id: int, user: CurrentUser, db: DbSession) -> In
     ).first()
     if row is None:
         # 404 y no 403: no confirma que el recurso existe en otra campaña.
-        raise HTTPException(404, "Interacción no encontrada")
+        raise HTTPException(404, "Interaction not found")
     interaction, agent_name = row
     detail = InteractionDetail(
         id=interaction.id,

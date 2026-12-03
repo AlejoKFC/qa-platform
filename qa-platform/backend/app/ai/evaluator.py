@@ -19,27 +19,48 @@ class EvaluationError(Exception):
         self.transient = transient
 
 
-def validate_output(data: object, criteria: list[Criterion]) -> ModelOutput:
+def _normalize(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip().casefold()
+
+
+def verify_quotes(output: ModelOutput, content: str) -> ModelOutput:
+    """Descarta citas que NO están textualmente en una línea de la conversación.
+
+    Así la interfaz nunca resalta texto que el modelo inventó o parafraseó.
+    """
+    lines = [_normalize(line) for line in content.splitlines()]
+    for result in output.criteria.values():
+        result.quotes = [
+            q
+            for q in result.quotes
+            if _normalize(q) and any(_normalize(q) in line for line in lines)
+        ]
+    return output
+
+
+def validate_output(
+    data: object, criteria: list[Criterion], content: str | None = None
+) -> ModelOutput:
     """Valida la salida de CUALQUIER fuente (modelo, simulador o importación manual)."""
     try:
         output = ModelOutput.model_validate(data)
     except ValidationError as error:
-        raise ValueError(f"respuesta fuera del formato esperado: {error}") from error
+        raise ValueError(f"reply is not in the expected format: {error}") from error
     expected = {c.id for c in criteria}
     if set(output.criteria) != expected:
         raise ValueError(
             f"criterios esperados {sorted(expected)}, recibidos {sorted(output.criteria)}"
         )
-    return output
+    return verify_quotes(output, content) if content is not None else output
 
 
-def parse_output(raw: str, criteria: list[Criterion]) -> ModelOutput:
+def parse_output(raw: str, criteria: list[Criterion], content: str | None = None) -> ModelOutput:
     text = re.sub(r"^```(?:json)?|```$", "", raw.strip(), flags=re.M).strip()
     try:
         data = json.loads(text)
     except json.JSONDecodeError as error:
-        raise ValueError(f"respuesta fuera del formato esperado: {error}") from error
-    return validate_output(data, criteria)
+        raise ValueError(f"reply is not in the expected format: {error}") from error
+    return validate_output(data, criteria, content)
 
 
 def evaluate(
@@ -60,9 +81,9 @@ def evaluate(
         try:
             raw = provider.complete(system, prompt)
         except ProviderError as error:
-            raise EvaluationError(f"proveedor no disponible: {error}", transient=True) from error
+            raise EvaluationError(f"AI provider unavailable: {error}", transient=True) from error
         try:
-            output = parse_output(raw, criteria)
+            output = parse_output(raw, criteria, content[:max_chars])
         except ValueError as error:
             last_error = str(error)[:200]
             continue
@@ -71,4 +92,4 @@ def evaluate(
         return EvaluationResult(
             scores=output.criteria, alerts=alerts, total=compute_total(criteria, output.criteria)
         )
-    raise EvaluationError(f"salida inválida tras {MAX_ATTEMPTS} intentos: {last_error}")
+    raise EvaluationError(f"invalid AI output after {MAX_ATTEMPTS} attempts: {last_error}")

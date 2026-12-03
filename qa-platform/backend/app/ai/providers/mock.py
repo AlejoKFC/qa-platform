@@ -26,9 +26,12 @@ NEGATIVE: dict[str, list[str]] = {
 SENSITIVE_REQUEST = re.compile(r"full card number|\bpin\b|password", re.I)
 
 
-def _snippet(text: str, needle: str) -> str:
-    index = text.lower().find(needle)
-    return text[max(0, index - 20) : index + 80].strip() if index >= 0 else ""
+def _quote(conversation: str, needle: str) -> str:
+    """Primera línea del AGENTE (texto original, sin el prefijo) que contiene la palabra clave."""
+    for line in conversation.splitlines():
+        if line.lower().startswith("agent:") and needle in line.lower():
+            return line.split(":", 1)[1].strip()[:200]
+    return ""
 
 
 class MockProvider:
@@ -40,11 +43,16 @@ class MockProvider:
         agent_text = " ".join(
             line for line in conversation.splitlines() if line.lower().startswith("agent:")
         ).lower()
-        criteria = {c["id"]: self._score(c["id"], agent_text, conversation.lower()) for c in rubric}
+        criteria = {
+            c["id"]: self._score(c["id"], agent_text, conversation.lower(), conversation)
+            for c in rubric
+        }
         return json.dumps({"criteria": criteria, "alerts": self._alerts(agent_text, conversation)})
 
     @staticmethod
-    def _score(criterion_id: str, agent_text: str, full_text: str) -> dict[str, object]:
+    def _score(
+        criterion_id: str, agent_text: str, full_text: str, conversation: str
+    ) -> dict[str, object]:
         triggers = APPLIES_WHEN.get(criterion_id)
         if triggers and not any(t in full_text for t in triggers):
             return {
@@ -54,12 +62,20 @@ class MockProvider:
             }
         for word in NEGATIVE.get(criterion_id, []):
             if re.search(rf"\b{re.escape(word)}", agent_text):
-                return {"score": 0, "evidence": _snippet(agent_text, word) or word}
+                return {
+                    "score": 0,
+                    "evidence": f"The agent used a prohibited or dismissive phrase ('{word}').",
+                    "quotes": [q] if (q := _quote(conversation, word)) else [],
+                }
         if criterion_id in NEGATIVE:
             return {"score": 95, "evidence": "No issue found."}
         for word in POSITIVE.get(criterion_id, []):
             if word in agent_text:
-                return {"score": 90, "evidence": _snippet(agent_text, word)}
+                return {
+                    "score": 90,
+                    "evidence": "The agent shows this behavior.",
+                    "quotes": [q] if (q := _quote(conversation, word)) else [],
+                }
         if criterion_id in POSITIVE:
             return {"score": 25, "evidence": "No sign of this behavior from the agent."}
         return {"score": 70, "evidence": "No simulator rule for this criterion."}

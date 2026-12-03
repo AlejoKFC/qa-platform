@@ -4,18 +4,25 @@ Las campañas, los nombres y las conversaciones son inventados: cualquier pareci
 reales es coincidencia. No uses nombres de empleados reales en datos de prueba.
 """
 
+import hashlib
 import os
 import random
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Agent, Campaign, Interaction, Rubric, User
+from app.ai.providers.mock import MockProvider
+from app.db.models import Agent, Campaign, Interaction, Rubric, StaffUser, User
+from app.rubrics.analyzer import analyze
+from app.services import campaigns as workflow
 from app.services.admin import create_campaign, create_user, get_campaign_by_slug
+from app.services.staff import create_staff
 
+RUBRIC_DIR = Path(__file__).resolve().parents[1] / "data" / "rubrics"
 # (chat, ticket) por criterio: probabilidad de que el agente lo haga bien. Define sus fortalezas.
 Skill = tuple[float, float, float, float]
 INTERACTIONS_PER_AGENT = 4
@@ -143,36 +150,12 @@ DEMO_CAMPAIGNS: list[dict[str, Any]] = [
         "slug": "demo-ecommerce",
         "name": "Tienda Demo (e-commerce)",
         "branding": {"primary_color": "#0f766e"},
+        "department": "Customer Support",
+        "rubric_file": "ecommerce_rubric.csv",
         "channels": ["chat", "ticket"],
         "username": "analista.ecommerce",
         "roster": ECOMMERCE_ROSTER,
         "compose": _compose_ecommerce,
-        "rubric": [
-            {
-                "id": "greeting_empathy",
-                "weight": 25,
-                "critical": False,
-                "description": "Greets the customer and acknowledges the issue with empathy",
-            },
-            {
-                "id": "verifies_identity",
-                "weight": 30,
-                "critical": True,
-                "description": "Verifies the customer before sharing order details",
-            },
-            {
-                "id": "returns_policy",
-                "weight": 25,
-                "critical": False,
-                "description": "Explains the returns policy accurately when it applies",
-            },
-            {
-                "id": "closing",
-                "weight": 20,
-                "critical": False,
-                "description": "Confirms resolution and closes politely",
-            },
-        ],
         # Las 5 primeras tienen evaluación escrita a mano (data/evaluations/): no cambiar su orden.
         "handmade": [
             (
@@ -223,36 +206,12 @@ DEMO_CAMPAIGNS: list[dict[str, Any]] = [
         "slug": "demo-fintech",
         "name": "Fintech Demo",
         "branding": {"primary_color": "#c2410c"},
+        "department": "Fintech Operations",
+        "rubric_file": "fintech_rubric.csv",
         "channels": ["chat", "ticket"],
         "username": "analista.fintech",
         "roster": FINTECH_ROSTER,
         "compose": _compose_fintech,
-        "rubric": [
-            {
-                "id": "identity_check",
-                "weight": 35,
-                "critical": True,
-                "description": "Completes identity verification before discussing account data",
-            },
-            {
-                "id": "no_sensitive_data",
-                "weight": 25,
-                "critical": True,
-                "description": "Never asks for or repeats full card numbers or passwords",
-            },
-            {
-                "id": "clear_resolution",
-                "weight": 25,
-                "critical": False,
-                "description": "Gives a clear next step and a timeframe",
-            },
-            {
-                "id": "tone",
-                "weight": 15,
-                "critical": False,
-                "description": "Professional, calm tone",
-            },
-        ],
         "handmade": [
             (
                 "chat",
@@ -302,22 +261,65 @@ def seed_demo(db: Session) -> list[str]:
             campaign = create_campaign(
                 db, spec["slug"], spec["name"], spec["branding"], spec["channels"]
             )
+            campaign.department = spec["department"]
+            db.commit()
             log.append(f"campaña creada: {campaign.slug}")
         if db.scalar(select(User).where(User.username == spec["username"])) is None:
             create_user(db, spec["username"], password, campaign)
             log.append(f"usuario creado: {spec['username']} -> {campaign.slug}")
-        _seed_rubric(db, campaign, spec["rubric"], log)
+        _seed_rubric(db, campaign, spec["rubric_file"], log)
         _seed_interactions(db, campaign, spec, base_time, log)
+    _seed_staff_and_pending(db, password, log)
     return log
 
 
-def _seed_rubric(
-    db: Session, campaign: Campaign, criteria: list[dict[str, Any]], log: list[str]
-) -> None:
-    if db.scalar(select(Rubric).where(Rubric.campaign_id == campaign.id)) is None:
-        db.add(Rubric(campaign_id=campaign.id, version=1, criteria=criteria, status="active"))
-        db.commit()
-        log.append(f"rúbrica v1 creada: {campaign.slug}")
+def _seed_rubric(db: Session, campaign: Campaign, filename: str, log: list[str]) -> None:
+    """La rúbrica de demo se obtiene analizando un archivo de ejemplo, igual que en el portal."""
+    if db.scalar(select(Rubric).where(Rubric.campaign_id == campaign.id)) is not None:
+        return
+    content = (RUBRIC_DIR / filename).read_bytes()
+    result = analyze(filename, content, MockProvider())
+    db.add(
+        Rubric(
+            campaign_id=campaign.id,
+            version=1,
+            status="active",
+            criteria=[c.model_dump() for c in result.criteria],
+            source_filename=filename,
+            source_sha256=hashlib.sha256(content).hexdigest(),
+            analysis_method=result.method,
+        )
+    )
+    db.commit()
+    log.append(f"rúbrica v1 creada desde {filename}: {campaign.slug}")
+
+
+def _seed_staff_and_pending(db: Session, password: str, log: list[str]) -> None:
+    for username, role, name in (
+        ("dev.demo", "developer", "Dana Developer"),
+        ("manager.demo", "manager", "Morgan Manager"),
+    ):
+        if db.scalar(select(StaffUser).where(StaffUser.username == username)) is None:
+            create_staff(db, username, password, role, name)
+            log.append(f"staff creado: {username} ({role})")
+    if get_campaign_by_slug(db, "healthcare-demo") is None:
+        developer = db.scalar(select(StaffUser).where(StaffUser.username == "dev.demo"))
+        assert developer is not None
+        campaign = workflow.create_draft(
+            db,
+            name="Healthcare Demo",
+            department="Healthcare Support",
+            description="Demo request waiting for a manager's approval.",
+            channels=["chat"],
+            language="en",
+            primary_color="#6d28d9",
+        )
+        filename = "healthcare_rubric.txt"
+        workflow.store_upload_and_analyze(
+            db, developer, campaign, filename, (RUBRIC_DIR / filename).read_bytes(), MockProvider()
+        )
+        workflow.submit_for_approval(db, developer, campaign)
+        log.append("solicitud pendiente de aprobación creada: healthcare-demo")
 
 
 def _agent(db: Session, campaign: Campaign, full_name: str, cache: dict[str, Agent]) -> Agent:

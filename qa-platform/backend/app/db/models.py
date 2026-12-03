@@ -9,6 +9,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -21,7 +22,10 @@ from app.db.base import Base
 
 CHANNELS = ("chat", "ticket")  # el correo entra como ticket (p. ej. en Zendesk)
 RUBRIC_STATUSES = ("draft", "active", "archived")
-REVIEW_STATUSES = ("pending", "approved", "corrected")
+REVIEW_STATUSES = ("pending", "on_hold", "approved", "corrected")
+CAMPAIGN_STATUSES = ("draft", "pending_approval", "active", "rejected")
+STAFF_ROLES = ("developer", "manager")
+UPLOAD_STATUSES = ("pending", "succeeded", "failed")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -33,14 +37,65 @@ def _now() -> Any:
     return mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class StaffUser(Base):
+    """Developers (set up campaigns) and managers (approve them). Never see conversations."""
+
+    __tablename__ = "staff_users"
+    __table_args__ = (CheckConstraint(_in("role", STAFF_ROLES), name="role_valid"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(60), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    role: Mapped[str] = mapped_column(String(20))
+    display_name: Mapped[str] = mapped_column(String(120))
+    is_active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = _now()
+
+
 class Campaign(Base):
     __tablename__ = "campaigns"
+    __table_args__ = (CheckConstraint(_in("status", CAMPAIGN_STATUSES), name="status_valid"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     slug: Mapped[str] = mapped_column(String(60), unique=True)
     name: Mapped[str] = mapped_column(String(120))
     branding: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     settings: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    status: Mapped[str] = mapped_column(String(20), default="active", server_default="active")
+    department: Mapped[str | None] = mapped_column(String(120))
+    description: Mapped[str | None] = mapped_column(Text)
+    language: Mapped[str] = mapped_column(String(10), default="en", server_default="en")
+    requested_by_id: Mapped[int | None] = mapped_column(ForeignKey("staff_users.id"))
+    requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("staff_users.id"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    review_note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _now()
+
+
+class RubricUpload(Base):
+    """Archivo de rúbrica que sube un developer y su análisis. El archivo se guarda (máx. 2 MB)
+    para poder reintentar el análisis sin volver a subirlo."""
+
+    __tablename__ = "rubric_uploads"
+    __table_args__ = (
+        CheckConstraint(_in("analysis_status", UPLOAD_STATUSES), name="analysis_status_valid"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    campaign_id: Mapped[int] = mapped_column(ForeignKey("campaigns.id", ondelete="CASCADE"))
+    filename: Mapped[str] = mapped_column(String(255))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    content: Mapped[bytes] = mapped_column(LargeBinary)
+    uploaded_by_id: Mapped[int] = mapped_column(ForeignKey("staff_users.id"))
+    analysis_status: Mapped[str] = mapped_column(String(20), default="pending")
+    analysis_method: Mapped[str | None] = mapped_column(String(20))
+    analysis_error: Mapped[str | None] = mapped_column(Text)
+    analysis_hints: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    criteria: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    warnings: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    analyzed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _now()
 
 
@@ -70,6 +125,9 @@ class Rubric(Base):
     version: Mapped[int] = mapped_column(Integer)
     criteria: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(String(20), default="draft")
+    source_filename: Mapped[str | None] = mapped_column(String(255))  # archivo de la empresa
+    source_sha256: Mapped[str | None] = mapped_column(String(64))
+    analysis_method: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = _now()
 
 

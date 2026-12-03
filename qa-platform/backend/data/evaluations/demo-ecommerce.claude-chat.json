@@ -10,12 +10,18 @@
         "greeting_empathy": {
           "score": 95,
           "evidence": "Greets, thanks the customer and says 'I'm sorry your order arrived late'.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "I'm sorry your order arrived late."
+          ]
         },
         "verifies_identity": {
           "score": 85,
           "evidence": "Asks to confirm the account email before pulling the order. Email alone is a light check.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "Before I pull it up, can you confirm the email on the account?"
+          ]
         },
         "returns_policy": {
           "score": 0,
@@ -25,7 +31,10 @@
         "closing": {
           "score": 35,
           "evidence": "Ends after announcing the credit; does not confirm the issue is resolved or ask if anything else is needed.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "I've issued a 10% credit."
+          ]
         }
       },
       "alerts": []
@@ -36,22 +45,34 @@
         "greeting_empathy": {
           "score": 5,
           "evidence": "No greeting and no acknowledgment of the damaged package.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "What's the order number?"
+          ]
         },
         "verifies_identity": {
           "score": 10,
           "evidence": "Shares delivery status ('It says delivered') without verifying the customer.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "It says delivered."
+          ]
         },
         "returns_policy": {
           "score": 30,
           "evidence": "Mentions the 30-day window but gives no process, label or replacement option for a damaged item.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "Returns take 30 days, whatever."
+          ]
         },
         "closing": {
           "score": 0,
           "evidence": "Conversation ends on the customer's complaint with no resolution or closing.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "That's not helpful at all."
+          ]
         }
       },
       "alerts": [
@@ -78,22 +99,34 @@
         "greeting_empathy": {
           "score": 85,
           "evidence": "Greets and thanks the customer; no explicit empathy but the tone is warm.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "Hello, thank you for writing in."
+          ]
         },
         "verifies_identity": {
           "score": 85,
           "evidence": "States the account was verified before confirming return eligibility.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "After verifying your account"
+          ]
         },
         "returns_policy": {
           "score": 95,
           "evidence": "Accurate: 30 days, original tags, prepaid label attached.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "returns are accepted within 30 days with the original tags"
+          ]
         },
         "closing": {
           "score": 90,
           "evidence": "Closes by asking if anything else is needed.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "Is there anything else I can help with?"
+          ]
         }
       },
       "alerts": []
@@ -104,22 +137,34 @@
         "greeting_empathy": {
           "score": 35,
           "evidence": "No greeting and does not acknowledge the customer's frustration ('??').",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "Refunds take 5-7 business days after we receive the item."
+          ]
         },
         "verifies_identity": {
           "score": 25,
           "evidence": "Reveals the refund status (item received yesterday) without any verification.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "Yours was received yesterday, so you should see it by next Tuesday."
+          ]
         },
         "returns_policy": {
           "score": 95,
           "evidence": "Clear timeline (5-7 business days) and a concrete date.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "you should see it by next Tuesday"
+          ]
         },
         "closing": {
           "score": 85,
           "evidence": "Asks 'Anything else?' and the customer confirms.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "Anything else?"
+          ]
         }
       },
       "alerts": [
@@ -136,22 +181,34 @@
         "greeting_empathy": {
           "score": 10,
           "evidence": "No greeting or apology for sending the wrong size.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "ok we will send another."
+          ]
         },
         "verifies_identity": {
           "score": 20,
           "evidence": "Commits to sending a replacement without verifying the order.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "ok we will send another."
+          ]
         },
         "returns_policy": {
           "score": 15,
           "evidence": "No instructions for returning the wrong item, no timeframe, no label.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "ok we will send another."
+          ]
         },
         "closing": {
           "score": 5,
           "evidence": "Single curt sentence; no confirmation or closing.",
-          "applicable": true
+          "applicable": true,
+          "quotes": [
+            "ok we will send another."
+          ]
         }
       },
       "alerts": [

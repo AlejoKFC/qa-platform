@@ -2,6 +2,7 @@ const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 export type Branding = { primary_color?: string };
 export type Channel = "chat" | "ticket";
+export type ReviewStatus = "pending" | "on_hold" | "approved" | "corrected";
 export type Me = {
   username: string;
   campaign: { id: number; slug: string; name: string; branding: Branding; channels: Channel[] };
@@ -15,13 +16,17 @@ export type InteractionSummary = {
   preview: string;
   ai_total: number | null;
   total: number | null;
-  status: "pending" | "approved" | "corrected" | null;
+  status: ReviewStatus | null;
   alert_count: number;
   evaluated: boolean;
 };
 export type CriterionView = {
   id: string;
+  name: string;
   description: string;
+  source: string | null;
+  source_ref: string | null;
+  quotes: string[];
   weight: number;
   critical: boolean;
   score: number | null;
@@ -31,11 +36,12 @@ export type CriterionView = {
 };
 export type Alert = { type: string; severity: "low" | "medium" | "high"; evidence: string };
 export type Evaluation = {
-  status: "pending" | "approved" | "corrected";
+  status: ReviewStatus;
   ai_total: number | null;
   final_total: number | null;
   rubric_version: number;
   provider: string;
+  rubric_source_filename: string | null;
   review_seconds: number | null;
   review_note: string | null;
   criteria: CriterionView[];
@@ -60,9 +66,9 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(
+export async function request<T>(
   path: string,
-  options: { method?: string; token?: string; body?: unknown } = {},
+  options: { method?: string; token?: string; body?: unknown; form?: FormData } = {},
 ): Promise<T> {
   let response: Response;
   try {
@@ -72,14 +78,14 @@ async function request<T>(
         ...(options.body ? { "Content-Type": "application/json" } : {}),
         ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
       },
-      body: options.body ? JSON.stringify(options.body) : undefined,
+      body: options.form ?? (options.body ? JSON.stringify(options.body) : undefined),
     });
   } catch {
-    throw new ApiError(0, "No se pudo conectar con el servidor. Revisa que el backend esté activo.");
+    throw new ApiError(0, "Could not reach the server. Make sure the backend is running.");
   }
   if (!response.ok) {
     const data = await response.json().catch(() => null);
-    const detail = typeof data?.detail === "string" ? data.detail : "Algo salió mal. Intenta de nuevo.";
+    const detail = typeof data?.detail === "string" ? data.detail : "Something went wrong. Please try again.";
     throw new ApiError(response.status, detail);
   }
   if (response.status === 204) return undefined as T;
@@ -110,6 +116,7 @@ export type ReviewMetrics = {
   reviewed: number;
   approved_unchanged: number;
   corrected: number;
+  on_hold: number;
   concordance: number | null;
   mean_abs_error_total: number | null;
   avg_review_seconds: number | null;
@@ -124,7 +131,7 @@ export const startReview = (token: string, id: number) =>
 export const submitReview = (
   token: string,
   id: number,
-  body: { action: "approve" | "correct"; scores?: Record<string, number>; note?: string },
+  body: { action: "approve" | "correct" | "hold"; scores?: Record<string, number>; note?: string },
 ) => request<Evaluation>(`/interactions/${id}/review`, { method: "POST", token, body });
 
 export const getMetrics = (token: string) => request<ReviewMetrics>("/metrics/review", { token });
@@ -139,7 +146,7 @@ export type HistoryItem = {
   occurred_at: string;
   preview: string;
   total: number | null;
-  status: "pending" | "approved" | "corrected" | null;
+  status: ReviewStatus | null;
   alert_count: number;
 };
 export type AgentProfile = {

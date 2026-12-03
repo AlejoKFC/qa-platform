@@ -18,7 +18,7 @@ export default function Workspace({ token, me, onSignOut }: Props) {
 
   const handle = (err: unknown) => {
     if (err instanceof ApiError && err.status === 401) onSignOut();
-    else setError(err instanceof Error ? err.message : "Error inesperado");
+    else setError(err instanceof Error ? err.message : "Unexpected error");
   };
 
   const go = (next: View) => {
@@ -30,7 +30,7 @@ export default function Workspace({ token, me, onSignOut }: Props) {
     go({ name: "list", channel, agent: view.name === "list" ? view.agent : null, openId: null });
 
   const tabs: { id: string; label: string; active: boolean; onClick: () => void }[] = [
-    { id: "home", label: "Inicio", active: view.name === "home", onClick: () => go({ name: "home" }) },
+    { id: "home", label: "Home", active: view.name === "home", onClick: () => go({ name: "home" }) },
     ...(channels.includes("chat")
       ? [{ id: "chat", label: "Chats", active: view.name === "list" && view.channel === "chat", onClick: () => goList("chat") }]
       : []),
@@ -51,11 +51,11 @@ export default function Workspace({ token, me, onSignOut }: Props) {
         </div>
         <div className="session">
           <span>{me.username}</span>
-          <button type="button" className="link" onClick={onSignOut}>Salir</button>
+          <button type="button" className="link" onClick={onSignOut}>Sign out</button>
         </div>
       </header>
 
-      <nav className="tabs" aria-label="Secciones">
+      <nav className="tabs" aria-label="Sections">
         {tabs.map((tab) => (
           <button key={tab.id} type="button" className={tab.active ? "tab on" : "tab"} aria-current={tab.active ? "page" : undefined} onClick={tab.onClick}>
             {tab.label}

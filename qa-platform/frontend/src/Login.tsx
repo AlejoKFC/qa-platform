@@ -15,7 +15,7 @@ export default function Login({ onSignedIn }: { onSignedIn: (token: string) => v
       const { access_token } = await login(username.trim(), password);
       onSignedIn(access_token);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error inesperado");
+      setError(err instanceof Error ? err.message : "Unexpected error");
     } finally {
       setBusy(false);
     }
@@ -23,37 +23,21 @@ export default function Login({ onSignedIn }: { onSignedIn: (token: string) => v
 
   return (
     <main className="login">
-      <h1>Plataforma de QA</h1>
-      <p className="lede">Entra con tu usuario. Verás solo la campaña que tienes asignada.</p>
+      <h1>Quality Platform</h1>
+      <p className="lede">Sign in with your analyst account. You will only see the campaign assigned to you.</p>
       <form onSubmit={submit}>
         <label>
-          Usuario
-          <input
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            autoComplete="username"
-            required
-          />
+          Username
+          <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required />
         </label>
         <label>
-          Contraseña
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-            required
-          />
+          Password
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         </label>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" disabled={busy}>
-          {busy ? "Entrando…" : "Entrar"}
-        </button>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
       </form>
+      <p className="login-foot"><a href="#/staff">Developer access →</a></p>
     </main>
   );
 }

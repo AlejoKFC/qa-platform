@@ -1,0 +1,5 @@
+ID,Criterion,Description,Weight,Critical
+identity_check,Identity check,Completes identity verification before discussing account data,35,Yes
+no_sensitive_data,Sensitive data,Never asks for or repeats full card numbers or passwords,25,Yes
+clear_resolution,Clear resolution,Gives a clear next step and a timeframe,25,No
+tone,Tone,Professional and calm tone,15,No
