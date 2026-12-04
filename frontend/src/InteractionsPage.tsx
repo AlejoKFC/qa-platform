@@ -7,7 +7,9 @@ import {
   InteractionDetail,
   InteractionSummary,
   listInteractions,
+  ListView,
   startReview,
+  StatusFilter,
 } from "./api";
 import AgentSearch from "./AgentSearch";
 import AnalysisPanel from "./AnalysisPanel";
@@ -29,8 +31,24 @@ type Props = {
 
 type DetailTab = "conversation" | "analysis";
 
+const PAGE_SIZE = 25;
+const STATUS_OPTIONS: { value: StatusFilter | ""; label: string }[] = [
+  { value: "", label: "Any status" },
+  { value: "open", label: "Needs a decision" },
+  { value: "pending", label: "Pending" },
+  { value: "on_hold", label: "On hold" },
+  { value: "reviewed", label: "Reviewed" },
+  { value: "not_analyzed", label: "Not analyzed" },
+];
+
 export default function InteractionsPage({ token, channel, agent, openId, onFilterAgent, onOpenAgent, onError }: Props) {
   const [items, setItems] = useState<InteractionSummary[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [view, setView] = useState<ListView>("queue");
+  const [status, setStatus] = useState<StatusFilter | "">("");
+  const [alerts, setAlerts] = useState<"" | "any" | "high">("");
+  const [scoreBelow, setScoreBelow] = useState<number | "">("");
   const [selected, setSelected] = useState<InteractionDetail | null>(null);
   const [loadingId, setLoadingId] = useState<number | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -38,16 +56,42 @@ export default function InteractionsPage({ token, channel, agent, openId, onFilt
   const [showMarks, setShowMarks] = useState(true);
   const [focusId, setFocusId] = useState<string | null>(null);
 
+  const filter = {
+    channel,
+    agentId: agent?.id,
+    view,
+    status: view === "all" && status ? status : undefined,
+    alerts: alerts || undefined,
+    scoreBelow: scoreBelow === "" ? undefined : scoreBelow,
+    limit: PAGE_SIZE,
+  };
+
   useEffect(() => {
     let stale = false;
     setItems(null);
-    listInteractions(token, { channel, agentId: agent?.id })
-      .then((rows) => !stale && setItems(rows))
+    listInteractions(token, filter)
+      .then((page) => {
+        if (stale) return;
+        setItems(page.items);
+        setTotal(page.total);
+      })
       .catch((err: unknown) => !stale && onError(err));
     return () => {
       stale = true;
     };
-  }, [token, channel, agent?.id, refresh]);
+  }, [token, channel, agent?.id, view, status, alerts, scoreBelow, refresh]);
+
+  const loadMore = () => {
+    if (!items) return;
+    setLoadingMore(true);
+    listInteractions(token, { ...filter, offset: items.length })
+      .then((page) => {
+        setItems([...items, ...page.items.filter((row) => !items.some((have) => have.id === row.id))]);
+        setTotal(page.total);
+      })
+      .catch(onError)
+      .finally(() => setLoadingMore(false));
+  };
 
   const open = (id: number) => {
     setLoadingId(id);
@@ -110,13 +154,63 @@ export default function InteractionsPage({ token, channel, agent, openId, onFilt
 
       <div className="panes">
         <section aria-label={title} className="list-pane">
-          <h2>{title}{items ? ` (${items.length})` : ""}</h2>
+          <div className="list-head">
+            <h2>{title}</h2>
+            <div className="subtabs view-switch" role="tablist" aria-label="List view">
+              <button type="button" role="tab" aria-selected={view === "queue"} className={view === "queue" ? "on" : ""} onClick={() => setView("queue")}>
+                Review queue
+              </button>
+              <button type="button" role="tab" aria-selected={view === "all"} className={view === "all" ? "on" : ""} onClick={() => setView("all")}>
+                All
+              </button>
+            </div>
+          </div>
+          <p className="meta list-hint">
+            {view === "queue"
+              ? "Waiting for a decision: high-severity alerts first, then the lowest scores, then the oldest."
+              : "Every interaction, newest first."}
+          </p>
+          <div className="list-filters">
+            {view === "all" && (
+              <label>
+                <span className="sr-only">Status</span>
+                <select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter | "")}>
+                  {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              </label>
+            )}
+            <label>
+              <span className="sr-only">Alerts</span>
+              <select value={alerts} onChange={(e) => setAlerts(e.target.value as "" | "any" | "high")}>
+                <option value="">Any alerts</option>
+                <option value="any">With alerts</option>
+                <option value="high">High-severity only</option>
+              </select>
+            </label>
+            <label>
+              <span className="sr-only">Score</span>
+              <select value={scoreBelow} onChange={(e) => setScoreBelow(e.target.value === "" ? "" : Number(e.target.value))}>
+                <option value="">Any score</option>
+                <option value={60}>Score below 60</option>
+                <option value={70}>Score below 70</option>
+                <option value={80}>Score below 80</option>
+              </select>
+            </label>
+          </div>
+          {items !== null && <p className="meta list-count" aria-live="polite">Showing {items.length} of {total}</p>}
           {items === null ? (
             <div aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton-row" style={{ "--i": i } as CSSProperties} />)}</div>
           ) : items.length === 0 ? (
-            <p className="status">{agent ? `${agent.name} has no ${noun} in this campaign.` : `There are no ${noun} in this campaign yet.`}</p>
+            <p className="status">
+              {view === "queue" && !alerts && scoreBelow === ""
+                ? `Nothing waiting for a decision${agent ? ` for ${agent.name}` : ""}. 🎉`
+                : agent
+                  ? `${agent.name} has no ${noun} matching these filters.`
+                  : `No ${noun} match these filters.`}
+            </p>
           ) : (
-            <ul key={`${channel}-${agent?.id ?? "all"}`}>
+            <>
+            <ul key={`${channel}-${agent?.id ?? "all"}-${view}`}>
               {items.map((item, index) => (
                 <li key={item.id} style={{ "--i": Math.min(index, 12) } as CSSProperties}>
                   <button
@@ -141,6 +235,7 @@ export default function InteractionsPage({ token, channel, agent, openId, onFilt
                     </span>
                     <span className="row-sub">
                       {item.status && <span className={`state ${item.status}`}>{STATUS_LABEL[item.status]}</span>}
+                      {item.has_high_alert && <span className="flag-high">High alert</span>}
                       {item.alert_count > 0 && <span className="alerts-count">{item.alert_count} {item.alert_count === 1 ? "alert" : "alerts"}</span>}
                     </span>
                     <span className="row-preview">{item.preview}</span>
@@ -148,6 +243,12 @@ export default function InteractionsPage({ token, channel, agent, openId, onFilt
                 </li>
               ))}
             </ul>
+            {items.length < total && (
+              <button type="button" className="secondary load-more" disabled={loadingMore} onClick={loadMore}>
+                {loadingMore ? "Loading…" : `Load ${Math.min(PAGE_SIZE, total - items.length)} more`}
+              </button>
+            )}
+            </>
           )}
         </section>
 

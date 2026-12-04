@@ -1,7 +1,7 @@
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import Select, and_
+from sqlalchemy import ColumnElement, Select, and_, case, func, select
 
 from app.core.deps import CurrentUser, DbSession
 from app.core.scope import scoped_select
@@ -10,6 +10,7 @@ from app.schemas.interaction import (
     CriterionView,
     EvaluationOut,
     InteractionDetail,
+    InteractionPage,
     InteractionSummary,
 )
 from app.services.agents import effective_total
@@ -26,15 +27,40 @@ def _with_agent(query: Select[Any]) -> Select[Any]:
     )
 
 
-@router.get("", response_model=list[InteractionSummary])
+OPEN_STATUSES = ("pending", "on_hold")
+REVIEWED_STATUSES = ("approved", "corrected")
+
+
+def _has_high_alert() -> ColumnElement[bool]:
+    # JSONB containment (@>): at least one alert with severity "high".
+    return Evaluation.alerts.contains([{"severity": "high"}])
+
+
+def _score() -> ColumnElement[float]:
+    """The analyst's score when reviewed, otherwise the AI's (same rule as effective_total)."""
+    return func.coalesce(Evaluation.final_total, Evaluation.ai_total)
+
+
+@router.get("", response_model=InteractionPage)
 def list_interactions(
     user: CurrentUser,
     db: DbSession,
     channel: Annotated[Literal["chat", "ticket"] | None, Query()] = None,
     agent_id: Annotated[int | None, Query()] = None,
+    view: Annotated[Literal["all", "queue"], Query()] = "all",
+    status: Annotated[
+        Literal["open", "pending", "on_hold", "reviewed", "not_analyzed"] | None, Query()
+    ] = None,
+    alerts: Annotated[Literal["any", "high"] | None, Query()] = None,
+    score_below: Annotated[int | None, Query(ge=1, le=100)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
-) -> list[InteractionSummary]:
+) -> InteractionPage:
+    """List of interactions.
+
+    view=queue is the review queue: only analyses still waiting for a decision, high-severity
+    alerts first, then the lowest scores, then the oldest. view=all is the history, newest first.
+    """
     rubric = active_rubric(db, user.campaign_id)
     rubric_id = rubric.id if rubric else -1
     query = _with_agent(scoped_select(Interaction, user.campaign_id))
@@ -50,27 +76,69 @@ def list_interactions(
         query = query.where(Interaction.channel == channel)
     if agent_id is not None:
         query = query.where(Interaction.agent_id == agent_id)
-    query = (
-        query.order_by(Interaction.occurred_at.desc(), Interaction.id.desc())
-        .limit(limit)
-        .offset(offset)
-    )
-    return [
-        InteractionSummary(
-            id=interaction.id,
-            channel=interaction.channel,
-            agent_id=interaction.agent_id,
-            agent_name=agent_name,
-            occurred_at=interaction.occurred_at,
-            preview=interaction.content[:PREVIEW_CHARS],
-            ai_total=evaluation.ai_total if evaluation else None,
-            total=effective_total(evaluation) if evaluation else None,
-            status=evaluation.status if evaluation else None,
-            alert_count=len(evaluation.alerts) if evaluation else 0,
-            evaluated=evaluation is not None,
+    if view == "queue":
+        query = query.where(Evaluation.status.in_(OPEN_STATUSES))
+    query = _filter_status(query, status)
+    if alerts == "any":
+        query = query.where(func.jsonb_array_length(Evaluation.alerts) > 0)
+    elif alerts == "high":
+        query = query.where(_has_high_alert())
+    if score_below is not None:
+        query = query.where(_score() < score_below)
+
+    total = db.scalar(select(func.count()).select_from(query.order_by(None).subquery())) or 0
+    order: tuple[ColumnElement[Any], ...]
+    if view == "queue":
+        order = (
+            case((_has_high_alert(), 0), else_=1),
+            _score().asc().nulls_first(),  # failed analyses (no score) need a human first
+            Interaction.occurred_at.asc(),
+            Interaction.id.asc(),
         )
-        for interaction, agent_name, evaluation in db.execute(query)
-    ]
+    else:
+        order = (Interaction.occurred_at.desc(), Interaction.id.desc())
+    rows = db.execute(query.order_by(*order).limit(limit).offset(offset))
+    return InteractionPage(
+        items=[
+            _summary(interaction, agent_name, evaluation)
+            for interaction, agent_name, evaluation in rows
+        ],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+def _filter_status(query: Select[Any], status: str | None) -> Select[Any]:
+    if status == "open":
+        return query.where(Evaluation.status.in_(OPEN_STATUSES))
+    if status == "reviewed":
+        return query.where(Evaluation.status.in_(REVIEWED_STATUSES))
+    if status == "not_analyzed":
+        return query.where(Evaluation.id.is_(None))
+    if status is not None:
+        return query.where(Evaluation.status == status)
+    return query
+
+
+def _summary(
+    interaction: Interaction, agent_name: str, evaluation: Evaluation | None
+) -> InteractionSummary:
+    return InteractionSummary(
+        id=interaction.id,
+        channel=interaction.channel,
+        agent_id=interaction.agent_id,
+        agent_name=agent_name,
+        occurred_at=interaction.occurred_at,
+        preview=interaction.content[:PREVIEW_CHARS],
+        ai_total=evaluation.ai_total if evaluation else None,
+        total=effective_total(evaluation) if evaluation else None,
+        status=evaluation.status if evaluation else None,
+        alert_count=len(evaluation.alerts) if evaluation else 0,
+        has_high_alert=evaluation is not None
+        and any(a.get("severity") == "high" for a in evaluation.alerts),
+        evaluated=evaluation is not None,
+    )
 
 
 def evaluation_view(evaluation: Evaluation, rubric: Rubric) -> EvaluationOut:

@@ -15,7 +15,15 @@ class InteractionSummary(BaseModel):
     total: float | None = None  # el del analista si ya revisó; si no, el de la IA
     status: str | None = None
     alert_count: int = 0
+    has_high_alert: bool = False
     evaluated: bool = False
+
+
+class InteractionPage(BaseModel):
+    items: list[InteractionSummary]
+    total: int  # matching interactions across all pages
+    limit: int
+    offset: int
 
 
 class CriterionView(BaseModel):

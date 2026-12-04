@@ -16,7 +16,7 @@ def test_user_only_lists_interactions_of_own_campaign(client: TestClient, db: Se
     response = client.get("/interactions", headers=login_headers(client, "ana"))
 
     assert response.status_code == 200
-    previews = [item["preview"] for item in response.json()]
+    previews = [item["preview"] for item in response.json()["items"]]
     assert previews == ["conversación de A"]
 
 

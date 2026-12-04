@@ -19,7 +19,21 @@ export type InteractionSummary = {
   total: number | null;
   status: ReviewStatus | null;
   alert_count: number;
+  has_high_alert: boolean;
   evaluated: boolean;
+};
+export type InteractionPage = { items: InteractionSummary[]; total: number; limit: number; offset: number };
+export type ListView = "queue" | "all";
+export type StatusFilter = "open" | "pending" | "on_hold" | "reviewed" | "not_analyzed";
+export type ListFilter = {
+  channel?: Channel;
+  agentId?: number;
+  view?: ListView;
+  status?: StatusFilter;
+  alerts?: "any" | "high";
+  scoreBelow?: number;
+  limit?: number;
+  offset?: number;
 };
 export type CriterionView = {
   id: string;
@@ -102,12 +116,18 @@ export const login = (username: string, password: string) =>
 
 export const getMe = (token: string) => request<Me>("/me", { token });
 
-export const listInteractions = (token: string, filter: { channel?: Channel; agentId?: number } = {}) => {
+export const listInteractions = (token: string, filter: ListFilter = {}) => {
   const params = new URLSearchParams();
   if (filter.channel) params.set("channel", filter.channel);
   if (filter.agentId !== undefined) params.set("agent_id", String(filter.agentId));
+  if (filter.view) params.set("view", filter.view);
+  if (filter.status) params.set("status", filter.status);
+  if (filter.alerts) params.set("alerts", filter.alerts);
+  if (filter.scoreBelow !== undefined) params.set("score_below", String(filter.scoreBelow));
+  if (filter.limit !== undefined) params.set("limit", String(filter.limit));
+  if (filter.offset !== undefined) params.set("offset", String(filter.offset));
   const query = params.toString();
-  return request<InteractionSummary[]>(`/interactions${query ? `?${query}` : ""}`, { token });
+  return request<InteractionPage>(`/interactions${query ? `?${query}` : ""}`, { token });
 };
 
 export const getInteraction = (token: string, id: number) =>
