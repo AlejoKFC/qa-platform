@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     report_from: str = "QA Platform <qa-reports@example.com>"
     report_timezone: str = "America/Bogota"  # zona en la que se define "ayer"
     report_send_time: str = "07:00"  # hora local de envío automático (HH:MM)
+    # Job nocturno: evalúa con IA lo pendiente de cada campaña activa, antes del reporte.
+    evaluation_time: str = "02:00"  # hora local (misma zona que el reporte)
+    nightly_eval_limit: int = 500  # máximo de interacciones por campaña y noche (control de costo)
     app_base_url: str = "http://localhost:5173"  # enlace "Open the platform" del correo
 
     @field_validator("jwt_secret")
@@ -54,6 +57,7 @@ class Settings(BaseSettings):
         "login_max_failures_per_ip",
         "login_lock_minutes",
         "password_hash_concurrency",
+        "nightly_eval_limit",
     )
     @classmethod
     def must_be_positive(cls, value: int) -> int:
@@ -61,12 +65,12 @@ class Settings(BaseSettings):
             raise ValueError("debe ser 1 o más")
         return value
 
-    @field_validator("report_send_time")
+    @field_validator("report_send_time", "evaluation_time")
     @classmethod
     def send_time_format(cls, value: str) -> str:
         hours, _, minutes = value.partition(":")
         if not (hours.isdigit() and minutes.isdigit() and int(hours) < 24 and int(minutes) < 60):
-            raise ValueError("REPORT_SEND_TIME debe tener formato HH:MM, ej. 07:00")
+            raise ValueError("la hora debe tener formato HH:MM, ej. 07:00")
         return f"{int(hours):02d}:{int(minutes):02d}"
 
     @property
