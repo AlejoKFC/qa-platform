@@ -100,6 +100,7 @@ def evaluation_view(evaluation: Evaluation, rubric: Rubric) -> EvaluationOut:
         rubric_source_filename=rubric.source_filename,
         review_seconds=evaluation.review_seconds,
         review_note=evaluation.review_note,
+        analyzed_chars=evaluation.analyzed_chars,
         criteria=criteria,
         alerts=evaluation.alerts,
     )

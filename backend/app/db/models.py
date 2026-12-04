@@ -212,6 +212,8 @@ class Evaluation(Base):
     final_total: Mapped[float | None] = mapped_column(Float)
     review_note: Mapped[str | None] = mapped_column(Text)
     provider: Mapped[str] = mapped_column(String(40), default="unknown", server_default="unknown")
+    # Characters of the conversation the AI actually read; None = all of it (no partial analysis).
+    analyzed_chars: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = _now()
 
 

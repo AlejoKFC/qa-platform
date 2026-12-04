@@ -18,7 +18,7 @@ class FakeProvider:
     def __init__(self, reply: str) -> None:
         self.reply = reply
 
-    def complete(self, system: str, user: str) -> str:
+    def complete(self, system: str, user: str, max_tokens: int = 1024) -> str:
         return self.reply
 
 

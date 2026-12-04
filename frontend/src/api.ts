@@ -45,6 +45,7 @@ export type Evaluation = {
   rubric_source_filename: string | null;
   review_seconds: number | null;
   review_note: string | null;
+  analyzed_chars: number | null; // set when the AI only read the beginning and the end
   criteria: CriterionView[];
   alerts: Alert[];
 };
@@ -132,7 +133,12 @@ export const startReview = (token: string, id: number) =>
 export const submitReview = (
   token: string,
   id: number,
-  body: { action: "approve" | "correct" | "hold"; scores?: Record<string, number>; note?: string },
+  body: {
+    action: "approve" | "correct" | "hold";
+    scores?: Record<string, number>;
+    note?: string;
+    active_seconds?: number;
+  },
 ) => request<Evaluation>(`/interactions/${id}/review`, { method: "POST", token, body });
 
 export const getMetrics = (token: string) => request<ReviewMetrics>("/metrics/review", { token });

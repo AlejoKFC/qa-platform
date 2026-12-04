@@ -24,7 +24,9 @@ def submit(
     interaction_id: int, body: ReviewRequest, user: CurrentUser, db: DbSession
 ) -> EvaluationOut:
     try:
-        evaluation = submit_review(db, user, interaction_id, body.action, body.scores, body.note)
+        evaluation = submit_review(
+            db, user, interaction_id, body.action, body.scores, body.note, body.active_seconds
+        )
     except ReviewError as error:
         raise HTTPException(error.status_code, error.message) from error
     rubric = rubric_by_id(db, user.campaign_id, evaluation.rubric_id)

@@ -35,7 +35,8 @@ class FakeProvider:
         self.replies = replies
         self.calls = 0
 
-    def complete(self, system: str, user: str) -> str:
+    def complete(self, system: str, user: str, max_tokens: int = 1024) -> str:
+        self.max_tokens = max_tokens
         reply = self.replies[min(self.calls, len(self.replies) - 1)]
         self.calls += 1
         if isinstance(reply, Exception):
@@ -95,9 +96,9 @@ def test_content_is_truncated_before_calling_the_model() -> None:
     seen: list[str] = []
 
     class Spy(FakeProvider):
-        def complete(self, system: str, user: str) -> str:
+        def complete(self, system: str, user: str, max_tokens: int = 1024) -> str:
             seen.append(user)
-            return super().complete(system, user)
+            return super().complete(system, user, max_tokens)
 
     evaluate(Spy([_valid_json(90, 90)]), CRITERIA, "chat", "Agent: " + "x" * 10_000, 500)
     assert len(seen[0]) < 1500

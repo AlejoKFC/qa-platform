@@ -11,5 +11,7 @@ def get_provider(settings: Settings) -> LLMProvider:
     if settings.ai_provider == "anthropic":
         from app.ai.providers.anthropic_provider import AnthropicProvider
 
-        return AnthropicProvider(settings.anthropic_api_key, settings.ai_model)
+        return AnthropicProvider(
+            settings.anthropic_api_key, settings.ai_model, settings.ai_timeout_seconds
+        )
     raise ValueError(f"AI_PROVIDER desconocido: {settings.ai_provider!r}")

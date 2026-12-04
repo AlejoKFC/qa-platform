@@ -1,10 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
 from sqlalchemy import select
 
 from app.ai.providers import get_provider
 from app.ai.schemas import Criterion
+from app.api.login_guard import ThrottleDep, guarded_login
 from app.core.config import get_settings
 from app.core.deps import CurrentStaff, DbSession, Developer, Manager
 from app.core.security import create_access_token
@@ -43,10 +44,16 @@ def _campaign_or_404(db: DbSession, campaign_id: int) -> Campaign:
 
 
 @router.post("/auth/login", response_model=TokenResponse)
-def staff_login(body: LoginRequest, db: DbSession) -> TokenResponse:
-    staff = authenticate_staff(db, body.username, body.password)
-    if staff is None:
-        raise HTTPException(401, "Incorrect username or password")
+def staff_login(
+    body: LoginRequest, request: Request, db: DbSession, throttle: ThrottleDep
+) -> TokenResponse:
+    staff = guarded_login(
+        throttle,
+        request,
+        "staff",
+        body.username,
+        lambda: authenticate_staff(db, body.username, body.password),
+    )
     return TokenResponse(access_token=create_access_token(staff.id, kind="staff"))
 
 

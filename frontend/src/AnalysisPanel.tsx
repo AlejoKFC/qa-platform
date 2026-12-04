@@ -1,20 +1,24 @@
 import { CSSProperties, useState } from "react";
-import { Alert, Evaluation, submitReview } from "./api";
+import { Alert, ApiError, Evaluation, submitReview } from "./api";
 import { CountUp, scoreClass, STATUS_LABEL } from "./hooks";
+import { activeSeconds, clearActiveSeconds } from "./reviewTimer";
 
 const SEVERITY: Record<Alert["severity"], string> = { high: "High", medium: "Medium", low: "Low" };
 
 type Props = {
   token: string;
   interactionId: number;
+  contentLength: number;
   evaluation: Evaluation;
   focusId: string | null;
   onShowInConversation: (criterionId: string) => void;
   onChange: (evaluation: Evaluation) => void;
+  /** Someone else decided this case first: reload it to show their decision. */
+  onStale: (message: string) => void;
   onError: (error: unknown) => void;
 };
 
-export default function AnalysisPanel({ token, interactionId, evaluation, focusId, onShowInConversation, onChange, onError }: Props) {
+export default function AnalysisPanel({ token, interactionId, contentLength, evaluation, focusId, onShowInConversation, onChange, onStale, onError }: Props) {
   const applicable = evaluation.criteria.filter((c) => c.applicable);
   const aiHasScores = applicable.every((c) => c.score !== null);
   const [values, setValues] = useState<Record<string, string>>(() =>
@@ -34,13 +38,17 @@ export default function AnalysisPanel({ token, interactionId, evaluation, focusI
     setBusy(true);
     setHoldError(null);
     try {
+      const timing = { active_seconds: activeSeconds(interactionId) };
       const body =
         action === "correct"
-          ? { action, scores: Object.fromEntries(parsed.map((p) => [p.id, p.value])), note }
-          : { action, note };
-      onChange(await submitReview(token, interactionId, body));
+          ? { action, scores: Object.fromEntries(parsed.map((p) => [p.id, p.value])), note, ...timing }
+          : { action, note, ...timing };
+      const updated = await submitReview(token, interactionId, body);
+      clearActiveSeconds(interactionId); // this session's time is now stored on the server
+      onChange(updated);
     } catch (err) {
-      onError(err);
+      if (err instanceof ApiError && err.status === 409) onStale(err.message);
+      else onError(err);
     } finally {
       setBusy(false);
     }
@@ -73,6 +81,13 @@ export default function AnalysisPanel({ token, interactionId, evaluation, focusI
           </p>
         )}
       </header>
+      {evaluation.analyzed_chars !== null && (
+        <p className="notice" role="note">
+          <strong>Partial analysis.</strong> This conversation is long, so the AI read the beginning and the end (
+          {evaluation.analyzed_chars.toLocaleString("en-US")} of {contentLength.toLocaleString("en-US")} characters).
+          Check the middle part yourself before approving.
+        </p>
+      )}
       <p className="meta how">
         The total is the weighted average of the criteria that apply. A critical criterion that fails raises an alert
         instead of being averaged away.

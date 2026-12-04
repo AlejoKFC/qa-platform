@@ -4,7 +4,7 @@ import re
 from pydantic import ValidationError
 
 from app.ai.prompts import build_prompt
-from app.ai.providers.base import LLMProvider, ProviderError
+from app.ai.providers.base import LLMProvider, OutputTruncated, ProviderError
 from app.ai.schemas import Criterion, EvaluationResult, ModelOutput
 from app.ai.scoring import compute_total, critical_alerts
 
@@ -63,14 +63,48 @@ def parse_output(raw: str, criteria: list[Criterion], content: str | None = None
     return validate_output(data, criteria, content)
 
 
+OUTPUT_TOKENS_BASE = 400  # alerts and JSON structure
+OUTPUT_TOKENS_PER_CRITERION = 220  # evidence + up to 3 short quotes (the demo uses ~75)
+
+
+def output_budget(criteria_count: int, ceiling: int) -> int:
+    """Output tokens to allow: grows with the rubric, so a long rubric is not cut off."""
+    return min(OUTPUT_TOKENS_BASE + OUTPUT_TOKENS_PER_CRITERION * criteria_count, ceiling)
+
+
+def omitted_marker(chars: int) -> str:
+    return f"[... {chars} characters omitted from the middle of the conversation ...]"
+
+
+def fit_content(content: str, max_chars: int) -> tuple[str, int | None]:
+    """Keeps the beginning AND the end of a long conversation (greeting, resolution and closing
+    usually live there) and drops the middle. Returns the text and how many characters of the
+    original were sent, or None when nothing was cut."""
+    if len(content) <= max_chars:
+        return content, None
+    head_len = int(max_chars * 0.6)
+    tail_len = max_chars - head_len
+    head, tail = content[:head_len], content[-tail_len:]
+    # Cut on line breaks when possible so no line is sent half-way.
+    if (cut := head.rfind("\n")) > head_len // 2:
+        head = head[:cut]
+    if 0 <= (cut := tail.find("\n")) < tail_len // 2:
+        tail = tail[cut + 1 :]
+    omitted = len(content) - len(head) - len(tail)
+    return f"{head}\n{omitted_marker(omitted)}\n{tail}", len(head) + len(tail)
+
+
 def evaluate(
     provider: LLMProvider,
     criteria: list[Criterion],
     channel: str,
     content: str,
     max_chars: int,
+    max_output_tokens: int = 8000,
 ) -> EvaluationResult:
-    system, user = build_prompt(criteria, channel, content[:max_chars])
+    sent, analyzed_chars = fit_content(content, max_chars)
+    system, user = build_prompt(criteria, channel, sent)
+    budget = output_budget(len(criteria), max_output_tokens)
     last_error = ""
     for attempt in range(MAX_ATTEMPTS):
         prompt = (
@@ -79,17 +113,25 @@ def evaluate(
             else f"{user}\n\nYour previous reply was invalid ({last_error}). Reply with JSON only."
         )
         try:
-            raw = provider.complete(system, prompt)
+            raw = provider.complete(system, prompt, max_tokens=budget)
+        except OutputTruncated:
+            last_error = "it was cut off; keep evidence short"
+            budget = min(budget * 2, max_output_tokens)
+            continue
         except ProviderError as error:
             raise EvaluationError(f"AI provider unavailable: {error}", transient=True) from error
         try:
-            output = parse_output(raw, criteria, content[:max_chars])
+            # Quotes are checked against the FULL conversation, not the shortened copy.
+            output = parse_output(raw, criteria, content)
         except ValueError as error:
             last_error = str(error)[:200]
             continue
         # La IA propone, el código decide: el total y las alertas críticas se calculan aquí.
         alerts = [*output.alerts, *critical_alerts(criteria, output.criteria)]
         return EvaluationResult(
-            scores=output.criteria, alerts=alerts, total=compute_total(criteria, output.criteria)
+            scores=output.criteria,
+            alerts=alerts,
+            total=compute_total(criteria, output.criteria),
+            analyzed_chars=analyzed_chars,
         )
     raise EvaluationError(f"invalid AI output after {MAX_ATTEMPTS} attempts: {last_error}")
