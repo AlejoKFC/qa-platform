@@ -1,0 +1,25 @@
+{
+  // GitHub Codespaces: create the Codespace (even from a phone) and everything starts by itself:
+  // .env, Docker, demo data and a first daily report. Progress: /tmp/qa-start.log
+  "name": "QA Platform",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-22.04",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "hostRequirements": { "cpus": 2, "memory": "4gb" },
+  "forwardPorts": [5173, 8025],
+  "portsAttributes": {
+    "5173": { "label": "QA Platform (web)", "onAutoForward": "notify" },
+    "8025": { "label": "Mailpit (test inbox)", "onAutoForward": "silent" },
+    "8000": { "label": "API (internal)", "onAutoForward": "silent" },
+    "5432": { "label": "PostgreSQL (internal)", "onAutoForward": "ignore" },
+    "1025": { "label": "SMTP (internal)", "onAutoForward": "ignore" }
+  },
+  // Once, when the Codespace is created
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  // Every time it starts (also after it was stopped for being idle)
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "customizations": {
+    "codespaces": { "openFiles": ["README.md"] }
+  }
+}

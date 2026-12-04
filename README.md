@@ -4,16 +4,17 @@ Plataforma interna para evaluar chats y emails con una rúbrica por campaña (cl
 propone y el analista aprueba. **Estado actual:** base técnica (login por campaña, aislamiento de
 datos, PostgreSQL, migraciones) y módulo de IA (evaluación con rúbrica por campaña, probado con un
 simulador y con evaluaciones importadas), flujo de revisión del analista con métricas de
-concordancia y tiempo. Pendiente: cola priorizada, panel de agentes y reporte diario.
+concordancia y tiempo, panel de agentes y reporte diario por correo. Pendiente: alertas inmediatas
+a Slack, ingesta real desde Zendesk y probar un modelo de IA real.
 
 > Todos los datos son sintéticos. Las campañas de demo son ficticias.
 
 ## Arranque rápido (Docker)
 
+La forma más fácil es **GitHub Codespaces** (sección siguiente): arranca solo. En tu computador:
+
 ```bash
-cp .env.example .env
-# edita .env: cambia POSTGRES_PASSWORD (y la misma clave dentro de DATABASE_URL)
-# y genera JWT_SECRET con: openssl rand -hex 32
+bash .devcontainer/setup.sh   # crea .env con contraseña de BD y JWT_SECRET aleatorios
 docker compose up --build
 docker compose exec backend python -m app.cli seed-demo
 # datos de demo completos (69 interacciones y 15 agentes ficticios):
@@ -25,8 +26,10 @@ docker compose exec backend python -m app.cli evaluate --campaign demo-fintech -
 
 Analistas demo: `analista.ecommerce` y `analista.fintech`. La interfaz completa está en inglés.
 
-- Frontend: http://localhost:5173
+- Frontend: http://localhost:5173 (el navegador llama a la API en `/api`, y Vite la reenvía al
+  backend: un solo puerto, sin CORS)
 - API y documentación: http://localhost:8000/docs
+- Bandeja de correo de prueba (Mailpit): http://localhost:8025
 - Usuarios demo (clave `DEMO_PASSWORD`, por defecto `demo-1234-only`):
   `analista.ecommerce` y `analista.fintech`. Cada uno ve solo su campaña.
 - Portal de staff (desarrolladores y managers): agrega `#/staff` a la URL del frontend.
@@ -34,109 +37,53 @@ Analistas demo: `analista.ecommerce` y `analista.fintech`. La interfaz completa 
 
 ## Correrlo sin instalar nada (GitHub Codespaces)
 
-Si no tienes Docker en tu computador, puedes levantar todo en la nube con GitHub Codespaces
-(VS Code en el navegador, ya trae Docker). 
+El repo trae una configuración de Codespaces (`.devcontainer/`). Al crear el Codespace todo
+arranca solo: crea el `.env` con claves aleatorias, levanta Docker, carga los datos demo y envía un
+primer reporte a la bandeja de prueba. Se puede crear desde el teléfono y abrir la página en otro
+equipo.
 
-### 1. Abrir el Codespace
+### 1. Crear el Codespace (teléfono o computador)
 
-En el repo: botón verde **Code** → pestaña **Codespaces** → **Create codespace on main**.
-Todos los comandos siguientes se corren en la terminal del Codespace, **en la carpeta donde está
-`docker-compose.yml`** (verifícalo con `ls`).
+En github.com (en el teléfono usa el navegador, no la app): tu repo → botón verde **Code** →
+pestaña **Codespaces** → **Create codespace on main**.
 
-### 2. Crear el `.env`
-
-```bash
-cp .env.example .env
-SECRET=$(openssl rand -hex 32)
-sed -i "s/REPLACE_ME_with_output_of_openssl_rand_hex_32/$SECRET/" .env
-sed -i "s/REPLACE_ME_db_password/MiClaveDemo123/g" .env
-sed -i "s#^CORS_ORIGINS=.*#CORS_ORIGINS=https://${CODESPACE_NAME}-5173.app.github.dev#" .env
-```
-
-Si sale `cp: cannot stat '.env.example'`, primero busca el archivo con
-`find . -name ".env.example" -not -path "*/node_modules/*"`:
-
-- Si aparece dentro de una subcarpeta (por ejemplo `./qa-platform/.env.example`), entra con
-  `cd qa-platform` y repite el paso.
-- Si no aparece, créalo directamente (reemplaza todo el paso 2):
+La primera vez tarda unos **5 a 10 minutos** (construye las imágenes). No hace falta escribir
+nada en la terminal. Para ver el avance, en la terminal del Codespace:
 
 ```bash
-cat > .env <<EOF
-POSTGRES_USER=qa
-POSTGRES_PASSWORD=MiClaveDemo123
-POSTGRES_DB=qa_platform
-DATABASE_URL=postgresql+psycopg://qa:MiClaveDemo123@db:5432/qa_platform
-JWT_SECRET=$(openssl rand -hex 32)
-JWT_EXPIRE_MINUTES=60
-CORS_ORIGINS=https://${CODESPACE_NAME}-5173.app.github.dev
-DEMO_PASSWORD=demo-1234-only
-AI_PROVIDER=mock
-AI_MODEL=
-ANTHROPIC_API_KEY=
-AI_MAX_CHARS=6000
-AI_MAX_EVALS_PER_RUN=50
-EOF
+tail -f /tmp/qa-start.log
 ```
 
-### 3. Apuntar el frontend a la URL del Codespace
+Termina con `==> Ready` y las direcciones de la página y de la bandeja de prueba.
 
-En Codespaces el navegador no está en la misma máquina que la API, así que `localhost:8000` no
-sirve. Este archivo solo vive en el Codespace (no lo subas al repo):
+### 2. Abrir la página (en la laptop)
 
-```bash
-cat > docker-compose.override.yml <<EOF
-services:
-  frontend:
-    environment:
-      VITE_API_URL: https://${CODESPACE_NAME}-8000.app.github.dev
-EOF
-```
+1. Entra a **github.com/codespaces** con la misma cuenta y abre el Codespace.
+2. Pestaña **Ports** → puerto **5173** (*QA Platform (web)*) → clic en el globo 🌐.
+3. Puerto **8025** (*Mailpit*) para ver los correos del reporte diario.
 
-### 4. Levantar los contenedores y cargar los datos demo
-
-Primero levanta todo y espera a que termine (la primera vez tarda unos minutos):
-
-```bash
-docker compose up -d --build
-docker compose ps
-```
-
-`db`, `backend` y `frontend` deben aparecer como `running` / `Up`. Si el backend dice `Exited`,
-revisa `docker compose logs backend`.
-
-Luego carga los datos demo (estas líneas se pueden pegar todas juntas):
-
-```bash
-docker compose exec backend python -m app.cli seed-demo
-docker compose exec backend python -m app.cli import-evaluations --campaign demo-ecommerce --file data/evaluations/demo-ecommerce.claude-chat.json
-docker compose exec backend python -m app.cli import-evaluations --campaign demo-fintech --file data/evaluations/demo-fintech.claude-chat.json
-docker compose exec backend python -m app.cli evaluate --campaign demo-ecommerce --limit 50
-docker compose exec backend python -m app.cli evaluate --campaign demo-fintech --limit 50
-```
-
-### 5. Abrir la página
-
-1. Abre la pestaña **Ports** (al lado de Terminal).
-2. Clic derecho en el puerto **8000** → **Port Visibility** → **Public**. Sin esto el login falla,
-   porque el navegador no deja que el frontend llame a una API privada.
-3. En el puerto **5173**, clic en el globo 🌐 para abrir la web.
+También puedes abrir directo `https://<nombre-del-codespace>-5173.app.github.dev`. Los puertos
+son privados: solo entra quien tenga la sesión de GitHub iniciada con tu cuenta. No hace falta
+volverlos públicos.
 
 Usuarios demo (clave `demo-1234-only`): `analista.ecommerce`, `analista.fintech`; portal de
 staff en `#/staff` con `dev.demo` y `manager.demo`.
 
+### 3. Encender, apagar y reiniciar
+
+- Se apaga solo tras 30 minutos sin uso. Al encenderlo de nuevo (github.com/codespaces) la app
+  vuelve a arrancar sola, con los mismos datos.
+- Apagarlo a mano: github.com/codespaces → **⋯** → **Stop codespace**.
+- Si algo falló al arrancar: `bash .devcontainer/start.sh` (se puede repetir sin duplicar datos).
+
 ### Problemas conocidos
 
-- **"Blocked request. This host is not allowed"**: protección de Vite 6. Deja
-  `frontend/vite.config.ts` así y vuelve a correr `docker compose up -d --build`:
-
-  ```ts
-  export default defineConfig({
-    plugins: [react()],
-    server: { port: 5173, allowedHosts: [".app.github.dev"] },
-  });
-  ```
-
-- **Apagarlo**: github.com/codespaces → **⋯** → **Stop codespace**, para no gastar la cuota.
+- **La página no carga**: revisa `tail -50 /tmp/qa-start.log` y `docker compose ps`; los cinco
+  servicios (`db`, `backend`, `reporter`, `mailpit`, `frontend`) deben estar `Up`.
+- **La laptop no abre `*.app.github.dev`**: algunas redes corporativas lo bloquean. Pruébalo antes
+  de una presentación.
+- **Codespace creado antes de esta configuración**: bórralo y crea uno nuevo, o corre
+  `bash .devcontainer/start.sh`.
 
 ## Administración (sin rol admin en la app)
 
@@ -239,11 +186,19 @@ Sin esa línea base no se calcula ahorro (el 300 del ejemplo es solo un ejemplo)
 
 ## Paleta
 
-Los colores base (índigo `#28285b`, azul noche `#131834`, fondo `#f8f9fc`, acentos coral `#ff5c5c`,
-amarillo `#ffdc64` y azul `#a0b9fc`) Viven en
-`frontend/src/theme.css`, el único archivo que hay que tocar para ajustar la marca. Los colores de
-estado del puntaje (verde, ámbar, rojo) son semánticos y no vienen de la marca. Si Horatio tiene una
-guía de marca oficial, esa prevalece.
+Todos los colores viven en `frontend/src/theme.css`, el único archivo que hay que tocar para
+ajustar la marca:
+
+| Color | Uso |
+|---|---|
+| `#9fe7f5` | fondos suaves, pasos completados, citas |
+| `#419ebd` | acentos interactivos: pestaña activa, foco, barras |
+| `#063f5c` | cabecera, botones principales y títulos |
+| `#f7ad1a` | acento cálido único: puesto #1 del ranking, insignias y avisos |
+
+Los colores de estado del puntaje (verde, ámbar, rojo) son semánticos y no vienen de la marca:
+deben leerse bien como texto sobre blanco. Bordes suaves (8-16 px), sombras casi planas y
+animaciones cortas con curvas `ease-out` (todas por debajo de 320 ms).
 
 El logo no está incluido: guarda el archivo blanco de la marca como
 `frontend/public/logo-horatio-white.svg` y aparecerá en la cabecera.
@@ -259,8 +214,9 @@ docker compose exec backend mypy app tests
 ## Estructura
 
 ```
-backend/   FastAPI + SQLAlchemy + Alembic (app/core, db, api, services, ai, jobs)
-frontend/  React + Vite + TypeScript
+.devcontainer/  GitHub Codespaces: arranque automático (setup.sh crea .env, start.sh levanta todo)
+backend/   FastAPI + SQLAlchemy + Alembic (app/core, db, api, services, ai, reports, jobs)
+frontend/  React + Vite + TypeScript (Vite reenvía /api al backend)
 data/      datos sintéticos (a futuro)
 docs/      decisiones de diseño y preguntas de entrevista
 ```
@@ -278,9 +234,35 @@ docs/      decisiones de diseño y preguntas de entrevista
 
 Detalle y respuestas para entrevista en `docs/decisiones.md`.
 
+## Reporte diario por correo
+
+Cada campaña activa recibe a las `REPORT_SEND_TIME` (hora de `REPORT_TIMEZONE`, por defecto
+07:00 America/Bogota) un correo con lo que pasó **el día anterior**:
+
+- Interacciones, cobertura de la IA, puntaje promedio, alertas altas, revisiones del día,
+  concordancia IA–analista y tamaño de la cola de revisión.
+- **Needs attention**: hasta 5 casos, primero los de alerta alta y luego los de menor puntaje
+  (id del ticket, canal, agente, tipos de alerta).
+- Criterios que más fallan y agentes con promedio menor a 70 (mínimo 2 análisis).
+
+**Privacidad:** el correo no lleva texto de las conversaciones ni datos del cliente, solo
+agregados, nombres de agentes e ids. Los destinatarios van en `Bcc`.
+
+Cómo se usa:
+
+- **Portal de staff** → abre una campaña activa → tarjeta *Daily email report*: agregar o quitar
+  destinatarios, vista previa de cualquier día ya cerrado, *Send now* e historial de envíos.
+- **Consola:** `set-report-recipients`, `send-report [--date AAAA-MM-DD]` y `report-scheduler`.
+- **Docker:** el servicio `reporter` revisa cada minuto si ya es la hora y envía una sola vez por
+  campaña y día (un índice único en la BD lo garantiza). Si el servidor de correo falla, reintenta
+  hasta 3 veces y deja el error en el historial.
+- **Desarrollo:** los correos van a **Mailpit** (`http://localhost:8025`), no salen a internet.
+  Para enviar de verdad, llena `SMTP_HOST`, `SMTP_PORT`, `SMTP_STARTTLS=true`, `SMTP_USERNAME` y
+  `SMTP_PASSWORD` en el `.env` (nunca en el código).
+
 ## Siguientes pasos
 
 1. Probar el proveedor real con una API key y comparar contra puntajes de un analista humano.
 2. Cola priorizada (alertas y puntajes bajos primero), panel de agentes y temas recurrentes.
-3. Job nocturno y reporte diario.
+3. Job nocturno de evaluación (hoy se corre con `evaluate`) y alertas inmediatas a Slack.
 4. Fase 2: SSO con el proveedor de identidad de la empresa y Row-Level Security en PostgreSQL.
