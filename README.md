@@ -279,3 +279,7 @@ Cómo se usa:
 2. Cola priorizada (alertas y puntajes bajos primero), panel de agentes y temas recurrentes.
 3. Job nocturno de evaluación (hoy se corre con `evaluate`) y alertas inmediatas a Slack.
 4. Fase 2: SSO con el proveedor de identidad de la empresa y Row-Level Security en PostgreSQL.
+5. Fase 3: Agregar apartado de analistas: Muestra los analistas que estan en la empresa, sus campañas asignadas,
+   % de produccion, contacto y funcion de opciones para él (Editar, eliminar, asignar campaña), Al crear una campaña
+   dividir el sector de los analistas en dos, izquierda los asignados y a la derecha los disponibles.
+   
