@@ -42,7 +42,7 @@ export default function Workspace({ token, me, onSignOut }: Props) {
   const pageKey = view.name === "list" ? `list-${view.channel}` : view.name === "agent" ? `agent-${view.agentId}` : "home";
 
   return (
-    <div className="workspace">
+    <div className={view.name === "list" ? "workspace fill" : "workspace"}>
       <header className="campaign-bar">
         <div className="brand-line">
           <img className="brand-logo" src="/logo-horatio-white.svg" alt="Horatio" onError={(e) => (e.currentTarget.style.display = "none")} />

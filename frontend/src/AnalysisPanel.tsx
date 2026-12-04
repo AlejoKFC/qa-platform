@@ -1,6 +1,7 @@
-import { CSSProperties, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, ApiError, Evaluation, submitReview } from "./api";
-import { CountUp, scoreClass, STATUS_LABEL } from "./hooks";
+import { scoreClass, STATUS_LABEL } from "./hooks";
+import { isSubmitKey, isTyping } from "./shortcuts";
 import { activeSeconds, clearActiveSeconds } from "./reviewTimer";
 import { clearDraft, loadDraft, saveDraft } from "./session";
 
@@ -13,13 +14,15 @@ type Props = {
   evaluation: Evaluation;
   focusId: string | null;
   onShowInConversation: (criterionId: string) => void;
+  /** On narrow screens the panel may be behind the Conversation tab: bring it forward. */
+  onReveal: () => void;
   onChange: (evaluation: Evaluation) => void;
   /** Someone else decided this case first: reload it to show their decision. */
   onStale: (message: string) => void;
   onError: (error: unknown) => void;
 };
 
-export default function AnalysisPanel({ token, interactionId, contentLength, evaluation, focusId, onShowInConversation, onChange, onStale, onError }: Props) {
+export default function AnalysisPanel({ token, interactionId, contentLength, evaluation, focusId, onShowInConversation, onReveal, onChange, onStale, onError }: Props) {
   const applicable = evaluation.criteria.filter((c) => c.applicable);
   const aiHasScores = applicable.every((c) => c.score !== null);
   const aiValues = Object.fromEntries(applicable.map((c) => [c.id, c.score === null ? "" : String(c.score)]));
@@ -36,6 +39,24 @@ export default function AnalysisPanel({ token, interactionId, contentLength, eva
   }, [values, note]);
   const [busy, setBusy] = useState(false);
   const [holdError, setHoldError] = useState<string | null>(null);
+  const [noteOpen, setNoteOpen] = useState(note !== "" || evaluation.status === "on_hold");
+  const noteRef = useRef<HTMLTextAreaElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+
+  const openNote = () => {
+    onReveal();
+    setNoteOpen(true);
+    requestAnimationFrame(() => noteRef.current?.focus());
+  };
+
+  // "Show in conversation" and clicks on a highlight land on the criterion they belong to.
+  useEffect(() => {
+    if (!focusId) return;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    panelRef.current
+      ?.querySelector(`#crit-${CSS.escape(focusId)}`)
+      ?.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
+  }, [focusId]);
 
   const open = evaluation.status === "pending" || evaluation.status === "on_hold";
   const parsed = applicable.map((c) => ({ id: c.id, value: values[c.id] === "" ? NaN : Number(values[c.id]) }));
@@ -67,13 +88,31 @@ export default function AnalysisPanel({ token, interactionId, contentLength, eva
   const hold = () => {
     if (note.trim().length < 3) {
       setHoldError("Add a note explaining why this analysis stays in review.");
+      openNote();
       return;
     }
     send("hold");
   };
+  const primary = () => send(changed ? "correct" : "approve");
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!open || busy) return;
+      if ((event.target as HTMLElement | null)?.closest?.(".list-pane")) return; // typing a search
+      if (isSubmitKey(event)) {
+        event.preventDefault();
+        if (valid) primary();
+      } else if (!isTyping(event) && event.key.toLowerCase() === "h") {
+        event.preventDefault();
+        openNote();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   return (
-    <section className="analysis" aria-label="AI analysis">
+    <section className="analysis" aria-label="AI analysis" ref={panelRef}>
       <header className="analysis-head">
         <div>
           <h3>AI analysis</h3>
@@ -84,7 +123,7 @@ export default function AnalysisPanel({ token, interactionId, contentLength, eva
         </div>
         {total !== null && (
           <p className={`eval-total score ${scoreClass(total)}`}>
-            <CountUp value={total} /> / 100
+            {total} / 100
             {evaluation.final_total !== null && evaluation.ai_total !== evaluation.final_total && (
               <span className="was"> (AI proposed {evaluation.ai_total ?? "no score"})</span>
             )}
@@ -126,7 +165,7 @@ export default function AnalysisPanel({ token, interactionId, contentLength, eva
       )}
 
       <ul className="criteria">
-        {evaluation.criteria.map((c, index) => {
+        {evaluation.criteria.map((c) => {
           const shown = c.final_score ?? c.score;
           return (
             <li key={c.id} id={`crit-${c.id}`} className={focusId === c.id ? "focus" : ""}>
@@ -156,8 +195,8 @@ export default function AnalysisPanel({ token, interactionId, contentLength, eva
                 )}
               </div>
               {c.applicable && shown !== null && (
-                <span className={`bar ${scoreClass(shown)}`} aria-hidden="true">
-                  <i style={{ "--w": `${shown}%`, "--d": `${index * 70}ms` } as CSSProperties} />
+                <span className={`bar static ${scoreClass(shown)}`} aria-hidden="true">
+                  <i style={{ width: `${shown}%` }} />
                 </span>
               )}
               {c.applicable && (
@@ -196,21 +235,29 @@ export default function AnalysisPanel({ token, interactionId, contentLength, eva
       {open ? (
         <div className="review-actions">
           {draft && <p className="meta" role="status">Restored the unsaved changes you made earlier.</p>}
-          <label>
-            Note {evaluation.status === "on_hold" ? "(required to keep it in review)" : "(optional, useful for coaching)"}
-            <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} rows={2} />
-          </label>
           {!valid && <p className="error">Each score must be a whole number between 0 and 100.</p>}
           {holdError && <p className="error" role="alert">{holdError}</p>}
+          {noteOpen && (
+            <label className="note-field">
+              Note {evaluation.status === "on_hold" ? "(required to keep it in review)" : "(useful for coaching; required to keep it in review)"}
+              <textarea ref={noteRef} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} rows={2} />
+            </label>
+          )}
           <div className="action-row">
-            <button type="button" className="primary" onClick={() => send(changed ? "correct" : "approve")} disabled={busy || !valid}>
+            <button type="button" className="primary" onClick={primary} disabled={busy || !valid}>
               {busy ? "Saving…" : changed ? "Save my correction" : "Approve AI score"}
+              <kbd className="on-dark">Ctrl ↵</kbd>
             </button>
-            <button type="button" className="secondary" onClick={hold} disabled={busy}>Keep in review</button>
+            <button type="button" className="secondary" onClick={hold} disabled={busy}>
+              Keep in review <kbd>H</kbd>
+            </button>
+            {!noteOpen && (
+              <button type="button" className="text-link" onClick={openNote}>Add note</button>
+            )}
           </div>
         </div>
       ) : (
-        <p className="meta">
+        <p className="meta closed-review">
           {evaluation.review_seconds !== null ? `Reviewed in ${evaluation.review_seconds} s. ` : ""}
           {evaluation.review_note ? `Note: ${evaluation.review_note}` : ""}
         </p>
