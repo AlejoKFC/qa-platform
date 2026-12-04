@@ -173,7 +173,16 @@ revisión** (con nota obligatoria; el tiempo en espera no cuenta como revisión)
 ## Flujo de revisión y métricas
 
 El analista abre una interacción evaluada (arranca el cronómetro en el servidor), ajusta los puntajes
-si hace falta y guarda: queda **aprobada** (sin cambios) o **corregida**. De ahí salen:
+si hace falta y guarda: queda **aprobada** (sin cambios) o **corregida**.
+
+**Pantalla de revisión (solo escritorio):** ocupa exactamente la ventana, sin scroll de página. Desde
+1440 px la conversación y el análisis se ven lado a lado; en pantallas más chicas se cambian con
+pestañas. La barra de decisión queda fija al pie del análisis y, al decidir, la cola pasa sola al
+siguiente caso. Atajos: <kbd>J</kbd>/<kbd>K</kbd> siguiente/anterior, <kbd>Ctrl</kbd>+<kbd>Enter</kbd>
+aprobar o guardar la corrección, <kbd>H</kbd> mantener en revisión (abre la nota), <kbd>/</kbd> filtrar
+por agente y <kbd>?</kbd> ver la lista. Sin animaciones en esta pantalla: se usa decenas de veces por hora.
+
+De ahí salen:
 
 - **Concordancia IA–analista:** % de criterios donde ambos difieren 10 puntos o menos (umbral provisional).
   Es la misma cuenta en *Home* y en el correo diario (una sola función, `criterion_agreement`).

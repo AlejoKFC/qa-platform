@@ -2,9 +2,15 @@ import { CSSProperties, KeyboardEvent, useEffect, useId, useState } from "react"
 import { AgentSummary, searchAgents } from "./api";
 import { useDebounced } from "./hooks";
 
-type Props = { token: string; onSelect: (agent: AgentSummary) => void; label?: string };
+type Props = {
+  token: string;
+  onSelect: (agent: AgentSummary) => void;
+  label?: string;
+  /** Compact: the label is only read by screen readers and the field fits a toolbar. */
+  compact?: boolean;
+};
 
-export default function AgentSearch({ token, onSelect, label = "Search agent by full name" }: Props) {
+export default function AgentSearch({ token, onSelect, label = "Search agent by full name", compact = false }: Props) {
   const [text, setText] = useState("");
   const [results, setResults] = useState<AgentSummary[]>([]);
   const [active, setActive] = useState(0);
@@ -49,9 +55,9 @@ export default function AgentSearch({ token, onSelect, label = "Search agent by 
 
   const showList = open && query.length >= 2;
   return (
-    <div className="agent-search">
+    <div className={compact ? "agent-search compact" : "agent-search"}>
       <label>
-        {label}
+        {compact ? <span className="sr-only">{label}</span> : label}
         <input
           value={text}
           onChange={(e) => {
@@ -61,7 +67,7 @@ export default function AgentSearch({ token, onSelect, label = "Search agent by 
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 120)}
           onKeyDown={onKeyDown}
-          placeholder="e.g. Valentina Ríos"
+          placeholder={compact ? "Filter by agent…" : "e.g. Valentina Ríos"}
           role="combobox"
           aria-expanded={showList}
           aria-controls={listId}
