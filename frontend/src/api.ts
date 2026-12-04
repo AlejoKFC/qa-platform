@@ -118,6 +118,8 @@ export const login = (username: string, password: string) =>
   });
 
 export const getMe = (token: string) => request<Me>("/me", { token });
+export const refreshSession = (token: string) =>
+  request<{ access_token: string }>("/auth/refresh", { method: "POST", token });
 
 export const listInteractions = (token: string, filter: ListFilter = {}) => {
   const params = new URLSearchParams();

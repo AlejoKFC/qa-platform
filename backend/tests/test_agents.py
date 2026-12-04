@@ -113,8 +113,11 @@ def test_interactions_can_be_filtered_by_channel_and_agent(client: TestClient, d
     headers = login_headers(client, "ana")
     ana = get_agent(db, campaign, "Ana Gómez")
 
-    def items(**params: object) -> list[dict[str, object]]:
-        return client.get("/interactions", params=params, headers=headers).json()["items"]
+    def items(**params: str | int) -> list[dict[str, object]]:
+        body: dict[str, list[dict[str, object]]] = client.get(
+            "/interactions", params=params, headers=headers
+        ).json()
+        return body["items"]
 
     chats, tickets, only_ana = (
         items(channel="chat"),

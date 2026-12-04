@@ -16,7 +16,7 @@ from app.core.scope import scoped_select
 from app.db.models import Agent, Campaign, Evaluation, Interaction
 from app.services.agents import effective_scores, effective_total, is_reviewed
 from app.services.evaluation import active_rubric, parse_criteria
-from app.services.review import SCORE_TOLERANCE
+from app.services.review import criterion_agreement
 
 FAIL_BELOW = 60  # a criterion scored under this counts as failed (same as the "bad" color)
 COACH_BELOW = 70.0  # agents averaging under this yesterday are listed for coaching
@@ -195,14 +195,8 @@ def _fill_review_activity(
         if is_reviewed(e)
     ]
     report.reviewed = len(reviewed)
-    differences = [
-        abs(e.final_total - e.ai_total)
-        for e in reviewed
-        if e.ai_total is not None and e.final_total is not None
-    ]
-    if differences:
-        agree = sum(1 for d in differences if d <= SCORE_TOLERANCE)
-        report.agreement_rate = round(100 * agree / len(differences), 1)
+    # Same definition as the Home page (per criterion), so both show the same number.
+    report.agreement_rate = criterion_agreement(reviewed)
 
     open_statuses = Counter(
         db.scalars(

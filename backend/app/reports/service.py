@@ -2,7 +2,7 @@
 
 import re
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -34,7 +34,14 @@ def get_recipients(campaign: Campaign) -> list[str]:
     return list(campaign.settings.get("report_recipients", []))
 
 
-def clean_recipients(raw: list[str]) -> list[str]:
+def _domain_allowed(email: str, allowed_domains: list[str]) -> bool:
+    domain = email.rsplit("@", 1)[1]
+    return any(domain == d or domain.endswith(f".{d}") for d in allowed_domains)
+
+
+def clean_recipients(raw: list[str], allowed_domains: list[str] | None = None) -> list[str]:
+    """Valid, unique, lowercase emails. With `allowed_domains`, only those domains (and their
+    subdomains) are accepted: agent performance data must not leave the company by mistake."""
     cleaned: list[str] = []
     for value in raw:
         email = value.strip().lower()
@@ -42,6 +49,10 @@ def clean_recipients(raw: list[str]) -> list[str]:
             continue
         if len(email) > 254 or not _EMAIL.match(email):
             raise ReportError(422, f"'{value.strip()}' is not a valid email address")
+        if allowed_domains and not _domain_allowed(email, allowed_domains):
+            raise ReportError(
+                422, f"'{email}' is outside the allowed domains ({', '.join(allowed_domains)})"
+            )
         if email not in cleaned:
             cleaned.append(email)
     if len(cleaned) > MAX_RECIPIENTS:
@@ -49,12 +60,40 @@ def clean_recipients(raw: list[str]) -> list[str]:
     return cleaned
 
 
-def set_recipients(db: Session, campaign: Campaign, raw: list[str]) -> list[str]:
-    recipients = clean_recipients(raw)
-    # JSONB: reassign the dict so SQLAlchemy detects the change.
-    campaign.settings = {**campaign.settings, "report_recipients": recipients}
+def set_recipients(
+    db: Session,
+    campaign: Campaign,
+    raw: list[str],
+    allowed_domains: list[str] | None = None,
+    changed_by: str | None = None,
+    now: datetime | None = None,
+) -> list[str]:
+    recipients = clean_recipients(raw, allowed_domains)
+    # JSONB: reassign the dict so SQLAlchemy detects the change. Who changed it is kept (audit).
+    campaign.settings = {
+        **campaign.settings,
+        "report_recipients": recipients,
+        "report_recipients_changed_by": changed_by,
+        "report_recipients_changed_at": (now or datetime.now(UTC)).isoformat(),
+    }
     db.commit()
     return recipients
+
+
+MAX_MANUAL_SENDS_PER_HOUR = 5
+
+
+def manual_sends_last_hour(db: Session, campaign: Campaign, now: datetime | None = None) -> int:
+    since = (now or datetime.now(UTC)) - timedelta(hours=1)
+    return len(
+        db.scalars(
+            select(ReportRun.id).where(
+                ReportRun.campaign_id == campaign.id,
+                ReportRun.trigger == "manual",
+                ReportRun.created_at >= since,
+            )
+        ).all()
+    )
 
 
 # ---------------------------------------------------------------- render and send

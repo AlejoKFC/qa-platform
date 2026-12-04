@@ -136,11 +136,10 @@ class ReviewMetrics:
     providers: list[str]
 
 
-def review_metrics(db: Session, campaign: Campaign) -> ReviewMetrics:
-    rows = list(db.scalars(scoped_select(Evaluation, campaign.id)))
-    reviewed = [e for e in rows if e.status in ("approved", "corrected")]
+def criterion_agreement(reviewed: list[Evaluation]) -> float | None:
+    """THE definition of AI–analyst agreement, used everywhere (Home and daily report):
+    % of applicable criteria where the AI and the analyst scores differ by <= SCORE_TOLERANCE."""
     pairs = agree = 0
-    errors: list[float] = []
     for e in reviewed:
         if not e.ai_scores or e.final_scores is None:
             continue  # la IA no puntuó: no hay con qué comparar
@@ -149,8 +148,17 @@ def review_metrics(db: Session, campaign: Campaign) -> ReviewMetrics:
             if final_item and ai_item.get("applicable", True) and final_item["applicable"]:
                 pairs += 1
                 agree += abs(ai_item["score"] - final_item["score"]) <= SCORE_TOLERANCE
-        if e.ai_total is not None and e.final_total is not None:
-            errors.append(abs(e.ai_total - e.final_total))
+    return round(100 * agree / pairs, 1) if pairs else None
+
+
+def review_metrics(db: Session, campaign: Campaign) -> ReviewMetrics:
+    rows = list(db.scalars(scoped_select(Evaluation, campaign.id)))
+    reviewed = [e for e in rows if e.status in ("approved", "corrected")]
+    errors = [
+        abs(e.ai_total - e.final_total)
+        for e in reviewed
+        if e.ai_total is not None and e.final_total is not None
+    ]
     times = [e.review_seconds for e in reviewed if e.review_seconds is not None]
     avg = sum(times) / len(times) if times else None
     baseline = campaign.settings.get("manual_review_seconds")
@@ -161,7 +169,7 @@ def review_metrics(db: Session, campaign: Campaign) -> ReviewMetrics:
         approved_unchanged=sum(e.status == "approved" for e in reviewed),
         corrected=sum(e.status == "corrected" for e in reviewed),
         on_hold=sum(e.status == "on_hold" for e in rows),
-        concordance=round(100 * agree / pairs, 1) if pairs else None,
+        concordance=criterion_agreement(reviewed),
         mean_abs_error_total=round(sum(errors) / len(errors), 1) if errors else None,
         avg_review_seconds=round(avg, 1) if avg is not None else None,
         baseline_seconds=baseline,

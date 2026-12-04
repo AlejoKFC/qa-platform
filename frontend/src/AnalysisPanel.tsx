@@ -1,7 +1,8 @@
-import { CSSProperties, useState } from "react";
+import { CSSProperties, useEffect, useState } from "react";
 import { Alert, ApiError, Evaluation, submitReview } from "./api";
 import { CountUp, scoreClass, STATUS_LABEL } from "./hooks";
 import { activeSeconds, clearActiveSeconds } from "./reviewTimer";
+import { clearDraft, loadDraft, saveDraft } from "./session";
 
 const SEVERITY: Record<Alert["severity"], string> = { high: "High", medium: "Medium", low: "Low" };
 
@@ -21,10 +22,18 @@ type Props = {
 export default function AnalysisPanel({ token, interactionId, contentLength, evaluation, focusId, onShowInConversation, onChange, onStale, onError }: Props) {
   const applicable = evaluation.criteria.filter((c) => c.applicable);
   const aiHasScores = applicable.every((c) => c.score !== null);
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(applicable.map((c) => [c.id, c.score === null ? "" : String(c.score)])),
+  const aiValues = Object.fromEntries(applicable.map((c) => [c.id, c.score === null ? "" : String(c.score)]));
+  const [draft] = useState(() => loadDraft(interactionId));
+  const [values, setValues] = useState<Record<string, string>>(() => draft?.values ?? aiValues);
+  const [note, setNote] = useState(
+    draft?.note ?? (evaluation.status === "on_hold" ? (evaluation.review_note ?? "") : ""),
   );
-  const [note, setNote] = useState(evaluation.status === "on_hold" ? (evaluation.review_note ?? "") : "");
+  useEffect(() => {
+    const open = evaluation.status === "pending" || evaluation.status === "on_hold";
+    const edited = note.trim() !== "" || applicable.some((c) => (values[c.id] ?? "") !== aiValues[c.id]);
+    if (open && edited) saveDraft(interactionId, { values, note });
+    else clearDraft(interactionId);
+  }, [values, note]);
   const [busy, setBusy] = useState(false);
   const [holdError, setHoldError] = useState<string | null>(null);
 
@@ -45,6 +54,7 @@ export default function AnalysisPanel({ token, interactionId, contentLength, eva
           : { action, note, ...timing };
       const updated = await submitReview(token, interactionId, body);
       clearActiveSeconds(interactionId); // this session's time is now stored on the server
+      clearDraft(interactionId);
       onChange(updated);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) onStale(err.message);
@@ -185,6 +195,7 @@ export default function AnalysisPanel({ token, interactionId, contentLength, eva
 
       {open ? (
         <div className="review-actions">
+          {draft && <p className="meta" role="status">Restored the unsaved changes you made earlier.</p>}
           <label>
             Note {evaluation.status === "on_hold" ? "(required to keep it in review)" : "(optional, useful for coaching)"}
             <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} rows={2} />

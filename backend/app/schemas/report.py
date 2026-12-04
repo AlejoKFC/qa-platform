@@ -18,6 +18,9 @@ class ReportSettingsOut(BaseModel):
     send_time: str
     timezone: str
     email_configured: bool
+    allowed_domains: list[str]  # empty = any domain
+    recipients_changed_by: str | None
+    recipients_changed_at: str | None
     default_date: date  # "yesterday" in the report timezone
     runs: list[ReportRunOut]
 

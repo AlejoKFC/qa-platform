@@ -159,7 +159,13 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Línea base de {target.slug}: {args.seconds} s por interacción")
             elif args.command == "set-report-recipients":
                 target = _campaign(db, args.campaign)
-                saved = set_recipients(db, target, args.emails.split(","))
+                saved = set_recipients(
+                    db,
+                    target,
+                    args.emails.split(","),
+                    get_settings().report_domain_list,
+                    changed_by="cli",
+                )
                 print(f"Destinatarios de {target.slug}: {', '.join(saved) or '(ninguno)'}")
             elif args.command == "send-report":
                 target = _campaign(db, args.campaign)

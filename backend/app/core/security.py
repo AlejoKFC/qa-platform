@@ -53,17 +53,34 @@ def verify_password(password: str, password_hash: str) -> bool:
             return False
 
 
-def create_access_token(subject_id: int, kind: str = "analyst") -> str:
-    """`kind` separa los mundos: un token de analista no sirve en el portal de staff ni al revés."""
+def create_access_token(
+    subject_id: int, kind: str = "analyst", auth_time: datetime | None = None
+) -> str:
+    """`kind` separa los mundos: un token de analista no sirve en el portal de staff ni al revés.
+
+    `auth_time` is when the person typed their password. Refreshing keeps it, so a session can
+    be extended while in use but never beyond MAX_SESSION_HOURS from the real sign-in.
+    """
     settings = get_settings()
     now = datetime.now(UTC)
     payload = {
         "sub": str(subject_id),
         "kind": kind,
         "iat": now,
+        "auth_time": int((auth_time or now).timestamp()),
         "exp": now + timedelta(minutes=settings.jwt_expire_minutes),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def token_auth_time(token: str) -> datetime | None:
+    """Sign-in time of a VALID token (older tokens without the claim: their issue time)."""
+    settings = get_settings()
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        return datetime.fromtimestamp(int(payload.get("auth_time", payload["iat"])), UTC)
+    except (jwt.PyJWTError, KeyError, ValueError):
+        return None
 
 
 def decode_access_token(token: str, kind: str = "analyst") -> int | None:

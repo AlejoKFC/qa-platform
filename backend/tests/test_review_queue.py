@@ -60,7 +60,7 @@ def cases(db: Session) -> dict[str, int]:
     return {name: interaction.id for name, interaction in made.items()}
 
 
-def _ids(client: TestClient, **params: object) -> tuple[list[int], int]:
+def _ids(client: TestClient, **params: str | int) -> tuple[list[int], int]:
     headers = login_headers(client, "ana.acme")
     body = client.get("/interactions", params=params, headers=headers).json()
     return [item["id"] for item in body["items"]], body["total"]
@@ -95,7 +95,7 @@ def test_history_is_newest_first_and_includes_everything(
     ],
 )
 def test_filters(
-    client: TestClient, cases: dict[str, int], params: dict[str, object], expected: list[str]
+    client: TestClient, cases: dict[str, int], params: dict[str, str | int], expected: list[str]
 ) -> None:
     ids, total = _ids(client, **params)
     assert sorted(ids) == sorted(cases[name] for name in expected)

@@ -129,7 +129,7 @@ def test_failures_are_kept_retried_later_and_never_lose_cases(
 ) -> None:
     _case(db, connected, NOW - timedelta(minutes=5))
     assert slack.notify_new_alerts(db, connected, FakeSlack(fail=True), "http://a", NOW) == 0
-    assert slack.status(connected).last_error and "no_service" in slack.status(connected).last_error
+    assert "no_service" in (slack.status(connected).last_error or "")
     working = FakeSlack()
     # Inside the back-off window it does not retry...
     assert (
