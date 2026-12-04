@@ -1,7 +1,7 @@
 from typing import Annotated
 
-from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
-from sqlalchemy import select
+from fastapi import APIRouter, File, HTTPException, Query, Request, Response, UploadFile
+from sqlalchemy import Select, func, select
 
 from app.ai.providers import get_provider
 from app.ai.schemas import Criterion
@@ -9,7 +9,7 @@ from app.api.login_guard import ThrottleDep, guarded_login, refreshed_token
 from app.core.config import get_settings
 from app.core.deps import BearerToken, CurrentStaff, DbSession, Developer, Manager
 from app.core.security import create_access_token
-from app.db.models import Campaign, Rubric, StaffUser, User
+from app.db.models import Campaign, Evaluation, ImportBatch, Interaction, Rubric, StaffUser, User
 from app.rubrics.extract import MAX_FILE_BYTES
 from app.schemas.auth import LoginRequest, TokenResponse
 from app.schemas.staff import (
@@ -17,6 +17,7 @@ from app.schemas.staff import (
     CampaignBasicsIn,
     CampaignDetail,
     CampaignListItem,
+    CampaignOverviewOut,
     NewAnalystIn,
     RejectIn,
     ReviewInfoOut,
@@ -101,6 +102,30 @@ def _upload_out(upload) -> UploadOut | None:  # type: ignore[no-untyped-def]
     )
 
 
+def _overview(db: DbSession, campaign: Campaign) -> CampaignOverviewOut:
+    def count(query: Select[int]) -> int:
+        return db.scalar(query) or 0
+
+    evaluations = select(func.count(Evaluation.id)).where(Evaluation.campaign_id == campaign.id)
+    last_import = db.scalar(
+        select(ImportBatch)
+        .where(ImportBatch.campaign_id == campaign.id)
+        .order_by(ImportBatch.created_at.desc(), ImportBatch.id.desc())
+    )
+    return CampaignOverviewOut(
+        interactions=count(
+            select(func.count(Interaction.id)).where(Interaction.campaign_id == campaign.id)
+        ),
+        analyzed=count(evaluations),
+        awaiting_decision=count(evaluations.where(Evaluation.status.in_(("pending", "on_hold")))),
+        reviewed=count(evaluations.where(Evaluation.status.in_(("approved", "corrected")))),
+        last_import_at=last_import.created_at if last_import else None,
+        last_import_by=last_import.created_by if last_import else None,
+        report_recipients=len(campaign.settings.get("report_recipients", [])),
+        slack_connected=bool(campaign.settings.get("slack", {}).get("webhook_url")),
+    )
+
+
 def _detail(db: DbSession, campaign: Campaign) -> CampaignDetail:
     rubric = db.scalar(
         select(Rubric)
@@ -122,6 +147,7 @@ def _detail(db: DbSession, campaign: Campaign) -> CampaignDetail:
     }
     return CampaignDetail(
         **_list_item(db, campaign).model_dump(),
+        overview=_overview(db, campaign) if campaign.status == "active" else None,
         description=campaign.description,
         language=campaign.language,
         latest_upload=_upload_out(workflow.latest_upload(db, campaign.id)),
@@ -170,6 +196,15 @@ def create_campaign(body: CampaignBasicsIn, staff: Developer, db: DbSession) -> 
 @router.get("/campaigns/{campaign_id}", response_model=CampaignDetail)
 def campaign_detail(campaign_id: int, staff: CurrentStaff, db: DbSession) -> CampaignDetail:
     return _detail(db, _campaign_or_404(db, campaign_id))
+
+
+@router.delete("/campaigns/{campaign_id}", status_code=204)
+def delete_campaign(campaign_id: int, staff: Developer, db: DbSession) -> Response:
+    try:
+        workflow.delete_draft(db, _campaign_or_404(db, campaign_id))
+    except WorkflowError as error:
+        raise _raise(error) from error
+    return Response(status_code=204)
 
 
 @router.put("/campaigns/{campaign_id}", response_model=CampaignDetail)

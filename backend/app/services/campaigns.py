@@ -5,7 +5,7 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.ai.providers.base import LLMProvider
@@ -254,3 +254,16 @@ def analysts_count(db: Session, campaign_id: int) -> int:
         db.scalar(select(func.count()).select_from(User).where(User.campaign_id == campaign_id))
         or 0
     )
+
+
+def delete_draft(db: Session, campaign: Campaign) -> None:
+    """Only campaigns that never went live (draft or changes requested) can be deleted.
+
+    They have no analysts, interactions or reports yet; their rubric uploads go with them.
+    """
+    if campaign.status not in EDITABLE_STATUSES:
+        raise WorkflowError(409, "Only drafts and campaigns with changes requested can be deleted")
+    if analysts_count(db, campaign.id):
+        raise WorkflowError(409, "This campaign has analyst accounts; it cannot be deleted")
+    db.execute(delete(Campaign).where(Campaign.id == campaign.id))  # the database cascades the rest
+    db.commit()

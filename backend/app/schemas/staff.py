@@ -69,7 +69,21 @@ class CampaignListItem(BaseModel):
     created_at: datetime
 
 
+class CampaignOverviewOut(BaseModel):
+    """Counts only: staff never see conversations."""
+
+    interactions: int
+    analyzed: int
+    awaiting_decision: int
+    reviewed: int
+    last_import_at: datetime | None
+    last_import_by: str | None
+    report_recipients: int
+    slack_connected: bool
+
+
 class CampaignDetail(CampaignListItem):
+    overview: CampaignOverviewOut | None = None  # only for active campaigns
     description: str | None
     language: str
     latest_upload: UploadOut | None

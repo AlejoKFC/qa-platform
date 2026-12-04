@@ -4,7 +4,8 @@
    All colors, radii, shadows, curves and durations live in theme.css.
    ===================================================================== */
 :root {
-  font-family: "Inter", "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-family: "Inter Variable", "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-optical-sizing: auto;
   color: var(--ink);
   background: var(--paper);
   line-height: 1.5;
@@ -81,6 +82,25 @@ button { -webkit-tap-highlight-color: transparent; }
    Login
    ===================================================================== */
 .login { max-width: 25rem; margin: 0 auto; padding: 14vh 1.5rem 2rem; }
+/* Sign-in: the product on the left (deep brand panel), the form on the right */
+.auth-shell { display: grid; grid-template-columns: minmax(24rem, 0.9fr) minmax(26rem, 1.1fr); min-height: 100vh; }
+.auth-brand {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 2rem;
+  padding: 2.5rem 3rem; background: var(--brand); color: var(--brand-ink);
+}
+.auth-brand::before { /* a soft light from the corner, nothing more */
+  content: ""; position: absolute; width: 36rem; height: 36rem; right: -14rem; top: -12rem; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(159, 231, 245, 0.16), transparent); pointer-events: none;
+}
+.auth-mark { display: flex; align-items: center; gap: 0.65rem; font-weight: 700; font-size: 1.05rem; position: relative; }
+.auth-pitch { position: relative; }
+.auth-claim { font-size: clamp(1.8rem, 2.6vw, 2.4rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.025em; max-width: 16ch; }
+.auth-pitch ul { list-style: none; margin: 1.75rem 0 0; padding: 0; display: grid; gap: 0.8rem; max-width: 36ch; color: rgba(255, 255, 255, 0.84); }
+.auth-pitch li { position: relative; padding-left: 1.5rem; }
+.auth-pitch li::before { content: ""; position: absolute; left: 0; top: 0.5em; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--amber); }
+.auth-foot { position: relative; font-size: 0.8rem; color: rgba(255, 255, 255, 0.6); }
+.auth-shell .login { align-self: center; justify-self: center; width: 100%; max-width: 25rem; margin: 0; padding: 2.5rem 1.5rem; }
+.auth-kicker { margin: 0 0 0.4rem; font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
 .login h1 { font-size: 2rem; }
 .login .lede { color: var(--muted); margin: 0.5rem 0 2rem; }
 .login form { display: grid; gap: 1.1rem; }
@@ -151,6 +171,7 @@ main { padding: 1.5rem; max-width: 92rem; margin: 0 auto; width: 100%; } /* full
   padding: 1.25rem 1.4rem; box-shadow: var(--shadow-sm);
 }
 .card h2 { font-size: 1.05rem; margin-bottom: 0.25rem; }
+.card > h3:first-child, .card-head h3 { margin-top: 0; } /* the card padding is the top space */
 .page-title { font-size: 1.5rem; margin: 0 0 0.25rem; }
 .section-title { margin: 1.75rem 0 0.6rem; font-size: 0.8rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
 
@@ -538,8 +559,8 @@ main { padding: 1.5rem; max-width: 92rem; margin: 0 auto; width: 100%; } /* full
   position: relative; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%;
   background: var(--sw); cursor: pointer; box-shadow: inset 0 0 0 1px rgba(13, 36, 51, 0.12);
 }
-.swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--sw); }
-.swatch[aria-checked="true"]::after {
+.swatch[aria-checked="true"], .swatch.custom.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--sw); }
+.swatch[aria-checked="true"]::after, .swatch.custom.on::after {
   content: ""; position: absolute; inset: 0; margin: auto; width: 0.5rem; height: 0.5rem; border-radius: 50%;
   background: #fff; animation: popIn var(--dur-fast) var(--ease-out) both;
 }
@@ -547,8 +568,9 @@ main { padding: 1.5rem; max-width: 92rem; margin: 0 auto; width: 100%; } /* full
   display: grid; place-items: center; background: var(--panel); color: var(--muted);
   box-shadow: inset 0 0 0 1.5px var(--line-strong); font-size: 1.1rem; font-weight: 400; overflow: hidden;
 }
+.swatch.custom:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .swatch.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
-.swatch.custom[aria-checked="true"] { background: var(--sw); color: transparent; }
+.swatch.custom.on { background: var(--sw); color: transparent; }
 .swatch-value {
   margin-left: 0.25rem; padding: 0.15rem 0.6rem; border-radius: var(--radius-pill); background: var(--paper);
   color: var(--muted); font: 600 0.8rem/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -604,7 +626,7 @@ main { padding: 1.5rem; max-width: 92rem; margin: 0 auto; width: 100%; } /* full
    ===================================================================== */
 @media (prefers-reduced-motion: reduce) {
   .page, .step-card, .camp-grid, .ranking li { animation-name: fadeIn; }
-  .suggestions, .chip, .result, .sent-icon, .swatch[aria-checked="true"]::after, .shortcuts-dialog { animation-name: fadeIn; }
+  .suggestions, .chip, .result, .sent-icon, .swatch[aria-checked="true"]::after, .swatch.custom.on::after, .shortcuts-dialog { animation-name: fadeIn; }
   .bar > i, .drop-icon svg { animation: none; }
   .skeleton-row::after, .skeleton-line::after, .skeleton-block::after { animation: none; }
   .primary:active, .secondary:active, .link:active, .swatch:active, .swatch:hover,
@@ -709,3 +731,43 @@ main { padding: 1.5rem; max-width: 92rem; margin: 0 auto; width: 100%; } /* full
 .shortcut-list { display: grid; gap: 0.5rem; margin: 0 0 1rem; }
 .shortcut-list div { display: grid; grid-template-columns: 8.5rem 1fr; align-items: center; gap: 0.75rem; }
 .shortcut-list dd { margin: 0; }
+
+/* Staff: campaign page with a side navigation instead of one long column */
+.settings-layout { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); gap: 1.75rem; align-items: start; margin-top: 1.25rem; }
+.settings-nav { position: sticky; top: 1rem; display: grid; gap: 0.15rem; }
+.settings-nav button {
+  display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; width: 100%; padding: 0.55rem 0.8rem;
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font-weight: 600; text-align: left; cursor: pointer;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+.settings-nav button[aria-current="page"] { background: var(--panel); color: var(--brand); box-shadow: var(--shadow-sm); }
+@media (hover: hover) and (pointer: fine) { .settings-nav button:not([aria-current="page"]):hover { background: var(--tint); color: var(--brand); } }
+.nav-hint { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+.settings-body { min-width: 0; animation: fadeIn var(--dur-fast) ease both; }
+.campaign-detail .settings-body > .card:first-child, .campaign-detail .settings-body > .stat-row:first-child { margin-top: 0; }
+.campaign-description { margin: 0 0 1rem; max-width: 70ch; }
+.overview-stats { margin-bottom: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.checklist { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; }
+.checklist li {
+  display: grid; grid-template-columns: 1.6rem 11rem minmax(0, 1fr) auto; align-items: center; gap: 0.75rem;
+  padding: 0.65rem 0; border-top: 1px solid var(--line);
+}
+.checklist li:first-child { border-top: 0; }
+.check-dot {
+  width: 1.4rem; height: 1.4rem; display: grid; place-items: center; border-radius: 50%; font-size: 0.75rem; font-weight: 700;
+  border: 1.5px dashed var(--line-strong); color: var(--score-good);
+}
+.checklist li.ok .check-dot { border: 0; background: var(--good-bg); }
+.check-label { font-weight: 600; }
+.danger-zone { box-shadow: inset 3px 0 0 var(--danger), var(--shadow-sm); }
+.danger {
+  padding: 0.65rem 1.1rem; border: 0; border-radius: var(--radius-pill); background: var(--danger); color: #fff; font-weight: 600; cursor: pointer;
+  transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-fast) ease;
+}
+.danger:active:not([disabled]) { transform: scale(0.97); }
+.danger[disabled] { opacity: 0.6; cursor: progress; }
+.secondary.danger-outline { color: var(--danger); }
+@media (hover: hover) and (pointer: fine) {
+  .danger:hover:not([disabled]) { background: #a93226; }
+  .secondary.danger-outline:hover { border-color: var(--danger); background: var(--danger-bg); }
+}

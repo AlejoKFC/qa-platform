@@ -37,7 +37,18 @@ export type CampaignItem = {
   analysts_count: number;
   created_at: string;
 };
+export type CampaignOverview = {
+  interactions: number;
+  analyzed: number;
+  awaiting_decision: number;
+  reviewed: number;
+  last_import_at: string | null;
+  last_import_by: string | null;
+  report_recipients: number;
+  slack_connected: boolean;
+};
 export type CampaignDetail = CampaignItem & {
+  overview: CampaignOverview | null;
   description: string | null;
   language: string;
   latest_upload: Upload | null;
@@ -175,3 +186,5 @@ export const importInteractions = (token: string, id: number, file: File, dryRun
   form.append("file", file);
   return request<ImportResult>(`${importsPath(id)}?dry_run=${dryRun}`, { method: "POST", token, form });
 };
+export const deleteCampaign = (token: string, id: number) =>
+  request<void>(`/staff/campaigns/${id}`, { method: "DELETE", token });

@@ -257,15 +257,15 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (color: str
             onClick={() => onChange(color)}
           />
         ))}
-        <label
-          className="swatch custom"
-          role="radio"
-          aria-checked={!isPreset}
-          title="Custom color"
-          style={{ "--sw": current } as CSSProperties}
-        >
+        {/* A plain wrapper: the color input inside is the control (a radio can't contain another control). */}
+        <label className={isPreset ? "swatch custom" : "swatch custom on"} title="Custom color" style={{ "--sw": current } as CSSProperties}>
           <span aria-hidden="true">+</span>
-          <input type="color" aria-label="Custom color" value={current} onChange={(e) => onChange(e.target.value.toLowerCase())} />
+          <input
+            type="color"
+            aria-label={isPreset ? "Custom color" : `Custom color, selected: ${current}`}
+            value={current}
+            onChange={(e) => onChange(e.target.value.toLowerCase())}
+          />
         </label>
         <span className="swatch-value">{current.toUpperCase()}</span>
       </div>
