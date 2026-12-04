@@ -175,6 +175,7 @@ El analista abre una interacción evaluada (arranca el cronómetro en el servido
 si hace falta y guarda: queda **aprobada** (sin cambios) o **corregida**. De ahí salen:
 
 - **Concordancia IA–analista:** % de criterios donde ambos difieren 10 puntos o menos (umbral provisional).
+  Es la misma cuenta en *Home* y en el correo diario (una sola función, `criterion_agreement`).
 - **Tiempo de revisión** por interacción (tope de 30 min para ignorar pestañas olvidadas).
 - **Ahorro estimado:** requiere una línea base que medirás tú cronometrando revisiones manuales:
 
@@ -183,6 +184,11 @@ docker compose exec backend python -m app.cli set-baseline --campaign demo-ecomm
 ```
 
 Sin esa línea base no se calcula ahorro (el 300 del ejemplo es solo un ejemplo).
+
+**Sesión y borradores:** 5 minutos antes de que venza la sesión aparece un aviso con *Stay signed
+in*. Si el analista estaba corrigiendo un caso y la sesión vence igual, sus cambios quedan como
+borrador en esa pestaña y se recuperan al volver a entrar. La sesión se puede renovar mientras se
+usa, pero nunca más de `MAX_SESSION_HOURS` (12 h) desde el login.
 
 ## Paleta
 
@@ -212,7 +218,13 @@ El logo no está incluido: guarda el archivo blanco de la marca como
 - **Tiempo de revisión:** solo cuenta tiempo activo (caso abierto, pestaña visible, sin inactividad),
   acotado por el servidor.
 - **IA:** el tope de respuesta crece con la rúbrica, se detectan respuestas cortadas y las
-  conversaciones largas se marcan como "análisis parcial".
+  conversaciones largas se marcan como "análisis parcial". Las citas de menos de 8 caracteres
+  ("ok", "Thanks") se descartan porque resaltarían media conversación.
+- **Sesión:** renovable mientras se usa, con tope de 12 h desde el login; staff y analistas
+  renuevan por rutas separadas.
+- **Reporte por correo:** destinatarios solo de dominios permitidos (`REPORT_ALLOWED_DOMAINS`),
+  quién y cuándo cambió la lista queda registrado, y *Send now* tiene un tope de 5 envíos por hora.
+- **Mensajes:** todos los errores que llegan a la interfaz están en inglés, como el resto de la UI.
 
 Detalle y respuestas para la entrevista en `docs/decisiones.md`.
 
@@ -261,6 +273,36 @@ las 07:00. Así el reporte ya incluye lo de la noche.
   único); si falla, reintenta hasta 3 veces.
 - Para correrla ya, sin esperar a la noche: `python -m app.cli run-nightly`.
 
+## Alertas a Slack
+
+Los casos con alerta grave no esperan al reporte del día siguiente: el `scheduler` revisa cada
+minuto y publica en el canal de Slack de la campaña **un solo mensaje** con los casos nuevos (si
+son más de 10, resume el resto).
+
+- Se configura en el portal de staff → campaña activa → *Slack alerts*: se pega un
+  [Incoming Webhook](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/)
+  de Slack (solo se aceptan URLs `https://hooks.slack.com/services/…`) y se prueba con
+  *Send test message*.
+- Solo se publican casos analizados después de conectar el webhook: conectar nunca inunda el canal
+  con el historial.
+- **Privacidad:** igual que el correo, sin texto de conversaciones ni datos del cliente (referencia,
+  agente, puntaje y tipo de alerta). La URL del webhook es un secreto: la API nunca la devuelve
+  (solo los últimos 4 caracteres) y no aparece en los logs.
+- Si Slack falla, el error queda visible en el portal y se reintenta a los 15 minutos sin perder
+  casos.
+
+## Temas recurrentes
+
+La IA clasifica cada interacción en un **motivo de contacto** de una lista cerrada por campaña
+("Order status", "Returns and refunds", "Billing and payments"… y siempre "Other"). Una lista
+cerrada se puede contar; etiquetas libres se fragmentan ("refund", "refund request", "money back").
+
+- *Home* → *Recurring topics*: los motivos de los últimos 30 días con cantidad, porcentaje, puntaje
+  promedio, alertas graves y la tendencia frente a los 30 días anteriores.
+- La lista de Chats/Tickets se puede filtrar por motivo.
+- Cada campaña puede tener su propia lista (portal de staff → *Contact topics*); la demo de fintech
+  usa una lista propia. Los cambios aplican a los análisis nuevos.
+
 ## Reporte diario por correo
 
 Cada campaña activa recibe a las `REPORT_SEND_TIME` (hora de `REPORT_TIMEZONE`, por defecto
@@ -279,6 +321,9 @@ Cómo se usa:
 
 - **Portal de staff** → abre una campaña activa → tarjeta *Daily email report*: agregar o quitar
   destinatarios, vista previa de cualquier día ya cerrado, *Send now* e historial de envíos.
+- **Destinatarios controlados:** solo se aceptan correos de los dominios en
+  `REPORT_ALLOWED_DOMAINS` (p. ej. el dominio de la empresa; vacío = cualquiera) y la tarjeta
+  muestra quién cambió la lista y cuándo. *Send now* admite 5 envíos por hora por campaña.
 - **Consola:** `set-report-recipients`, `send-report [--date AAAA-MM-DD]` y `scheduler`.
 - **Docker:** el servicio `scheduler` revisa cada minuto si ya es la hora y envía una sola vez por
   campaña y día (un índice único en la BD lo garantiza). Si el servidor de correo falla, reintenta
@@ -289,11 +334,38 @@ Cómo se usa:
 
 ## Siguientes pasos
 
-1. Probar el proveedor real con una API key y comparar contra puntajes de un analista humano.
-2. Cola priorizada (alertas y puntajes bajos primero), panel de agentes y temas recurrentes.
-3. Job nocturno de evaluación (hoy se corre con `evaluate`) y alertas inmediatas a Slack.
-4. Fase 2: SSO con el proveedor de identidad de la empresa y Row-Level Security en PostgreSQL.
-5. Fase 3: Agregar apartado de analistas: Muestra los analistas que estan en la empresa, sus campañas asignadas,
-   % de produccion, contacto y funcion de opciones para él (Editar, eliminar, asignar campaña), Al crear una campaña
-   dividir el sector de los analistas en dos, izquierda los asignados y a la derecha los disponibles.
-   
+**Ya hecho en el MVP:** cola de revisión priorizada, panel de agentes (perfil y ranking), temas
+recurrentes, evaluación nocturna, alertas a Slack, reporte diario por correo y los pendientes de la
+revisión de seguridad (límite de login, bloqueo de decisiones simultáneas, tiempo activo, dominios
+permitidos, sesión con aviso y borrador).
+
+### Prioridad alta (antes de un piloto)
+
+1. **Probar el proveedor real** con una API key (la API de Anthropic es de pago) y medir la
+   concordancia contra puntajes de un analista humano sobre la misma muestra.
+2. **Ingesta real:** hoy los datos entran con `seed-demo`. Falta un endpoint o job que traiga
+   tickets y chats desde Zendesk (o un CSV exportado), sin duplicar y con anonimización.
+3. **Confirmar con Horatio** qué herramientas usa (Zendesk, Slack, correo corporativo), el volumen
+   por campaña y la política de datos de los clientes de EE. UU. antes de conectar nada real.
+
+### Prioridad media
+
+4. **Fase 2:** SSO con el proveedor de identidad de la empresa y Row-Level Security en PostgreSQL.
+5. **Costo:** tope diario en dinero por campaña, registro de tokens por evaluación y modo por lotes
+   del proveedor para la corrida nocturna.
+6. **Varias instancias:** mover el límite de intentos de login a Redis o al gateway (hoy vive en
+   memoria de un proceso) y completar la bitácora de auditoría.
+7. **Zona horaria por campaña** para el reporte y la evaluación nocturna (hoy es global).
+
+### Prioridad baja
+
+8. **Fase 3 — apartado de analistas:** muestra los analistas de la empresa, sus campañas asignadas,
+   % de producción, contacto y opciones (editar, eliminar, asignar campaña). Al crear una campaña,
+   el sector de analistas se divide en dos: a la izquierda los asignados y a la derecha los
+   disponibles.
+   - Hoy el portal de staff ya crea analistas dentro de una campaña; esta fase lo vuelve una vista
+     global (un analista en varias campañas pide cambiar el modelo "una campaña por usuario").
+   - **% de producción** hay que definirlo antes de construirlo (p. ej. casos revisados frente a
+     asignados en el periodo) para que no se lea como una métrica de desempeño sin acordarla.
+   - **Contacto:** solo el correo corporativo; nada de teléfono ni datos personales.
+   - Eliminar debería ser desactivar, para no perder el historial de revisiones.

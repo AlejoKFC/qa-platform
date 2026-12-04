@@ -11,8 +11,10 @@ from app.db.models import Campaign, ReportRun
 from app.reports.data import yesterday
 from app.reports.mailer import EmailError, EmailSender, SmtpSender
 from app.reports.service import (
+    MAX_MANUAL_SENDS_PER_HOUR,
     ReportError,
     get_recipients,
+    manual_sends_last_hour,
     recent_runs,
     render_for,
     send_report,
@@ -66,6 +68,9 @@ def report_settings(campaign_id: int, staff: CurrentStaff, db: DbSession) -> Rep
         send_time=settings.report_send_time,
         timezone=settings.report_timezone,
         email_configured=bool(settings.smtp_host),
+        allowed_domains=settings.report_domain_list,
+        recipients_changed_by=campaign.settings.get("report_recipients_changed_by"),
+        recipients_changed_at=campaign.settings.get("report_recipients_changed_at"),
         default_date=yesterday(settings.report_timezone),
         runs=[_run_out(r) for r in recent_runs(db, campaign)],
     )
@@ -77,7 +82,13 @@ def update_recipients(
 ) -> list[str]:
     campaign = _campaign(db, campaign_id)
     try:
-        return set_recipients(db, campaign, body.recipients)
+        return set_recipients(
+            db,
+            campaign,
+            body.recipients,
+            get_settings().report_domain_list,
+            changed_by=staff.username,
+        )
     except ReportError as error:
         raise HTTPException(error.status_code, error.message) from error
 
@@ -107,6 +118,13 @@ def send_now(
     campaign = _campaign(db, campaign_id)
     settings = get_settings()
     day = _check_date(body.report_date or yesterday(settings.report_timezone))
+    if manual_sends_last_hour(db, campaign) >= MAX_MANUAL_SENDS_PER_HOUR:
+        raise HTTPException(
+            429,
+            f"At most {MAX_MANUAL_SENDS_PER_HOUR} manual sends per hour for a campaign. "
+            "Try again later.",
+            headers={"Retry-After": "600"},
+        )
     try:
         run = send_report(db, campaign, day, sender, settings, "manual", staff)
     except ReportError as error:

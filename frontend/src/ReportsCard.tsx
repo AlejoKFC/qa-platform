@@ -55,6 +55,7 @@ export default function ReportsCard({ token, campaignId }: Props) {
     act("save", async () => {
       const saved = await saveRecipients(token, campaignId, next);
       setSettings({ ...settings, recipients: saved });
+      await load(); // refresh who changed it and when
       setNewEmail("");
     });
 
@@ -93,6 +94,15 @@ export default function ReportsCard({ token, campaignId }: Props) {
       )}
 
       <h4 className="mini-title">Recipients</h4>
+      <p className="meta">
+        {settings.allowed_domains.length > 0
+          ? `Only addresses from ${settings.allowed_domains.map((d) => `@${d}`).join(", ")} are accepted.`
+          : "Any email domain is accepted (set REPORT_ALLOWED_DOMAINS to restrict it)."}
+        {settings.recipients_changed_by &&
+          ` Last changed by ${settings.recipients_changed_by}${
+            settings.recipients_changed_at ? ` on ${formatDate(settings.recipients_changed_at)}` : ""
+          }.`}
+      </p>
       <div className="chip-row recipients">
         {settings.recipients.length === 0 && <span className="meta">No recipients yet: the report is not sent until you add one.</span>}
         {settings.recipients.map((email) => (

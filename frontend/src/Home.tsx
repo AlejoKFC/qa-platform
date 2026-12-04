@@ -1,5 +1,5 @@
 import { CSSProperties, useEffect, useState } from "react";
-import { AgentSummary, getMetrics, getRanking, Ranking, ReviewMetrics } from "./api";
+import { AgentSummary, getMetrics, getRanking, getTopics, Ranking, ReviewMetrics, TopicsSummary } from "./api";
 import AgentSearch from "./AgentSearch";
 import { CountUp } from "./hooks";
 
@@ -9,9 +9,11 @@ export default function Home({ token, onOpenAgent, onError }: Props) {
   const [ranking, setRanking] = useState<Ranking | null>(null);
   const [metrics, setMetrics] = useState<ReviewMetrics | null>(null);
 
+  const [topics, setTopics] = useState<TopicsSummary | null>(null);
   useEffect(() => {
     getRanking(token).then(setRanking).catch(onError);
     getMetrics(token).then(setMetrics).catch(onError);
+    getTopics(token).then(setTopics).catch(onError);
   }, [token]);
 
   return (
@@ -48,6 +50,44 @@ export default function Home({ token, onOpenAgent, onError }: Props) {
                 </li>
               ))}
             </ol>
+          )}
+        </section>
+
+        <section aria-label="Recurring topics" className="card">
+          <h2>Recurring topics</h2>
+          <p className="meta">Why customers contacted the campaign in the last {topics?.days ?? 30} days, according to the AI.</p>
+          {topics === null ? (
+            <div className="skeleton-block" aria-busy="true" />
+          ) : topics.topics.length === 0 ? (
+            <p className="status">No classified interactions in this period yet.</p>
+          ) : (
+            <ul className="topics">
+              {topics.topics.slice(0, 6).map((t) => {
+                const change = t.count - t.previous_count;
+                return (
+                  <li key={t.topic}>
+                    <div className="topic-head">
+                      <span className="topic-name">{t.topic}</span>
+                      <span className="meta">
+                        {t.count} · {t.share}%
+                        {t.previous_count > 0 ? ( // no trend without data for the previous period
+                          <span className={`trend ${change > 0 ? "up" : change < 0 ? "down" : ""}`} title="Change vs the previous period">
+                            {change > 0 ? `▲ ${change}` : change < 0 ? `▼ ${-change}` : "＝"}
+                          </span>
+                        ) : null}
+                      </span>
+                    </div>
+                    <span className="bar" aria-hidden="true">
+                      <i style={{ "--w": `${t.share}%` } as CSSProperties} />
+                    </span>
+                    <span className="meta">
+                      Avg score {t.average_score ?? "—"}
+                      {t.high_alerts > 0 && <span className="topic-alerts"> · {t.high_alerts} high {t.high_alerts === 1 ? "alert" : "alerts"}</span>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </section>
 

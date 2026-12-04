@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     jwt_secret: str
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60
+    max_session_hours: int = 12  # "Stay signed in" renews the token, but never beyond this
     cors_origins: str = "http://localhost:5173"  # separados por coma
 
     # Login: intentos fallidos permitidos en la ventana antes de bloquear (por usuario y por IP),
@@ -44,6 +45,8 @@ class Settings(BaseSettings):
     evaluation_time: str = "02:00"  # hora local (misma zona que el reporte)
     nightly_eval_limit: int = 500  # máximo de interacciones por campaña y noche (control de costo)
     app_base_url: str = "http://localhost:5173"  # enlace "Open the platform" del correo
+    # Dominios permitidos para los destinatarios del reporte (coma). Vacío = cualquiera.
+    report_allowed_domains: str = ""
 
     @field_validator("jwt_secret")
     @classmethod
@@ -58,6 +61,7 @@ class Settings(BaseSettings):
         "login_lock_minutes",
         "password_hash_concurrency",
         "nightly_eval_limit",
+        "max_session_hours",
     )
     @classmethod
     def must_be_positive(cls, value: int) -> int:
@@ -72,6 +76,14 @@ class Settings(BaseSettings):
         if not (hours.isdigit() and minutes.isdigit() and int(hours) < 24 and int(minutes) < 60):
             raise ValueError("la hora debe tener formato HH:MM, ej. 07:00")
         return f"{int(hours):02d}:{int(minutes):02d}"
+
+    @property
+    def report_domain_list(self) -> list[str]:
+        return [
+            d.strip().lower().lstrip("@")
+            for d in self.report_allowed_domains.split(",")
+            if d.strip()
+        ]
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -2,7 +2,8 @@
 
 Every minute it checks, in order:
 1. the nightly evaluation (EVALUATION_TIME, default 02:00);
-2. the daily email report (REPORT_SEND_TIME, default 07:00).
+2. Slack alerts for new high-severity cases (campaigns with a webhook);
+3. the daily email report (REPORT_SEND_TIME, default 07:00).
 Both are idempotent, so restarts and the one-minute loop never repeat work. A loop is simpler to
 run and debug than cron inside a container; in production each job would be a scheduled task
 calling the same functions.
@@ -12,6 +13,7 @@ import logging
 import time
 
 from app.ai.providers import get_provider
+from app.alerts import slack
 from app.core.config import get_settings
 from app.db.session import SessionLocal
 from app.jobs.nightly import run_nightly_evaluation
@@ -28,6 +30,10 @@ def tick() -> None:
         run = run_nightly_evaluation(db, lambda: get_provider(settings), settings)
         if run is not None:
             log.info("Nightly evaluation %s: %s", run.status, run.summary)
+    with SessionLocal() as db:
+        posted = slack.notify_all(db, slack.HttpSlackSender(), settings.app_base_url)
+        if posted:
+            log.info("Slack alerts posted: %s", posted)
     try:
         sender = SmtpSender(settings)
     except EmailError as error:

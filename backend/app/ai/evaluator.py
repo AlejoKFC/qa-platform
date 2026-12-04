@@ -7,6 +7,7 @@ from app.ai.prompts import build_prompt
 from app.ai.providers.base import LLMProvider, OutputTruncated, ProviderError
 from app.ai.schemas import Criterion, EvaluationResult, ModelOutput
 from app.ai.scoring import compute_total, critical_alerts
+from app.ai.topics import normalize_topic
 
 MAX_ATTEMPTS = 2
 
@@ -23,17 +24,22 @@ def _normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().casefold()
 
 
-def verify_quotes(output: ModelOutput, content: str) -> ModelOutput:
-    """Descarta citas que NO están textualmente en una línea de la conversación.
+MIN_QUOTE_CHARS = 8  # "ok" or "Thanks" would match (and highlight) half the conversation
 
-    Así la interfaz nunca resalta texto que el modelo inventó o parafraseó.
+
+def verify_quotes(output: ModelOutput, content: str) -> ModelOutput:
+    """Descarta citas que NO están textualmente en una línea de la conversación, y las demasiado
+    cortas para señalar un lugar concreto.
+
+    Así la interfaz nunca resalta texto que el modelo inventó, parafraseó o que es genérico.
     """
     lines = [_normalize(line) for line in content.splitlines()]
     for result in output.criteria.values():
         result.quotes = [
             q
             for q in result.quotes
-            if _normalize(q) and any(_normalize(q) in line for line in lines)
+            if len(_normalize(q)) >= MIN_QUOTE_CHARS
+            and any(_normalize(q) in line for line in lines)
         ]
     return output
 
@@ -101,9 +107,10 @@ def evaluate(
     content: str,
     max_chars: int,
     max_output_tokens: int = 8000,
+    topics: list[str] | None = None,
 ) -> EvaluationResult:
     sent, analyzed_chars = fit_content(content, max_chars)
-    system, user = build_prompt(criteria, channel, sent)
+    system, user = build_prompt(criteria, channel, sent, topics)
     budget = output_budget(len(criteria), max_output_tokens)
     last_error = ""
     for attempt in range(MAX_ATTEMPTS):
@@ -133,5 +140,6 @@ def evaluate(
             alerts=alerts,
             total=compute_total(criteria, output.criteria),
             analyzed_chars=analyzed_chars,
+            topic=normalize_topic(output.topic, topics) if topics else None,
         )
     raise EvaluationError(f"invalid AI output after {MAX_ATTEMPTS} attempts: {last_error}")

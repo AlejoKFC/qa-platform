@@ -1,7 +1,17 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import agents, auth, interactions, me, reports, reviews, staff
+from app.api import (
+    agents,
+    auth,
+    campaign_settings,
+    interactions,
+    me,
+    reports,
+    reviews,
+    staff,
+    topics,
+)
 from app.core.config import get_settings
 
 app = FastAPI(title="QA Platform", version="0.1.0")
@@ -20,6 +30,8 @@ app.include_router(reviews.router)
 app.include_router(agents.router)
 app.include_router(staff.router)
 app.include_router(reports.router)
+app.include_router(topics.router)
+app.include_router(campaign_settings.router)
 
 
 @app.get("/health", tags=["health"])

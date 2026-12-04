@@ -5,9 +5,9 @@ from sqlalchemy import select
 
 from app.ai.providers import get_provider
 from app.ai.schemas import Criterion
-from app.api.login_guard import ThrottleDep, guarded_login
+from app.api.login_guard import ThrottleDep, guarded_login, refreshed_token
 from app.core.config import get_settings
-from app.core.deps import CurrentStaff, DbSession, Developer, Manager
+from app.core.deps import BearerToken, CurrentStaff, DbSession, Developer, Manager
 from app.core.security import create_access_token
 from app.db.models import Campaign, Rubric, StaffUser, User
 from app.rubrics.extract import MAX_FILE_BYTES
@@ -55,6 +55,11 @@ def staff_login(
         lambda: authenticate_staff(db, body.username, body.password),
     )
     return TokenResponse(access_token=create_access_token(staff.id, kind="staff"))
+
+
+@router.post("/auth/refresh", response_model=TokenResponse)
+def staff_refresh(staff: CurrentStaff, token: BearerToken) -> TokenResponse:
+    return TokenResponse(access_token=refreshed_token(token, staff.id, "staff"))
 
 
 @router.get("/me", response_model=StaffMeOut)

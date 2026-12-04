@@ -28,6 +28,41 @@ NEGATIVE: dict[str, list[str]] = {
 SENSITIVE_REQUEST = re.compile(r"full card number|\bpin\b|password", re.I)
 
 
+TOPIC_KEYWORDS: dict[str, list[str]] = {
+    "order status": [
+        "where is my order",
+        "tracking",
+        "never arrived",
+        "hasn't arrived",
+        "delivery",
+    ],
+    "returns and refunds": ["return", "refund", "exchange", "wrong size", "damaged"],
+    "billing and payments": ["charge", "charged", "payment", "invoice", "billing", "card"],
+    "account access": ["password", "log in", "login", "locked", "sign in", "access"],
+    "product question": ["does it", "compatible", "size guide", "in stock", "how do i use"],
+    "technical issue": ["error", "crash", "not working", "bug", "app"],
+    "complaint": ["complaint", "unacceptable", "manager", "not helpful"],
+    # Demo fintech campaign (custom list)
+    "card issues": ["card is blocked", "blocked", "pin", "new card"],
+    "disputed charges": ["don't recognize", "dispute", "unauthorized charge"],
+    "transfers and payments": ["transfer", "payment", "pending"],
+    "account updates": ["address", "update my", "phone number"],
+    "fraud and security": ["fraud", "stolen", "suspicious", "scam"],
+    "fees": ["fee", "overdraft", "interest"],
+}
+
+
+def _topic(conversation: str, topics: list[str]) -> str:
+    """Topic whose keywords appear most often (custom topics: their own words)."""
+    best, best_hits = "Other", 0
+    for topic in topics:
+        words = TOPIC_KEYWORDS.get(topic.lower(), [w for w in topic.lower().split() if len(w) > 3])
+        hits = sum(conversation.count(word) for word in words)
+        if hits > best_hits:
+            best, best_hits = topic, hits
+    return best
+
+
 def _quote(conversation: str, needle: str) -> str:
     """Primera línea del AGENTE (texto original, sin el prefijo) que contiene la palabra clave."""
     for line in conversation.splitlines():
@@ -49,7 +84,14 @@ class MockProvider:
             c["id"]: self._score(c["id"], agent_text, conversation.lower(), conversation)
             for c in rubric
         }
-        return json.dumps({"criteria": criteria, "alerts": self._alerts(agent_text, conversation)})
+        topics = json.loads(_between(user, "<topics>", "</topics>")) if "<topics>" in user else []
+        return json.dumps(
+            {
+                "criteria": criteria,
+                "alerts": self._alerts(agent_text, conversation),
+                "topic": _topic(conversation.lower(), topics),
+            }
+        )
 
     @staticmethod
     def _score(

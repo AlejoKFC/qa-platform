@@ -206,6 +206,15 @@ DEMO_CAMPAIGNS: list[dict[str, Any]] = [
         "slug": "demo-fintech",
         "name": "Fintech Demo",
         "branding": {"primary_color": "#f7ad1a"},
+        # A campaign can use its own list of contact reasons instead of the default one.
+        "topics": [
+            "Card issues",
+            "Disputed charges",
+            "Transfers and payments",
+            "Account updates",
+            "Fraud and security",
+            "Fees",
+        ],
         "department": "Fintech Operations",
         "rubric_file": "fintech_rubric.csv",
         "channels": ["chat", "ticket"],
@@ -262,6 +271,8 @@ def seed_demo(db: Session) -> list[str]:
                 db, spec["slug"], spec["name"], spec["branding"], spec["channels"]
             )
             campaign.department = spec["department"]
+            if "topics" in spec:
+                campaign.settings = {**campaign.settings, "topics": spec["topics"]}
             db.commit()
             log.append(f"campaña creada: {campaign.slug}")
         if db.scalar(select(User).where(User.username == spec["username"])) is None:

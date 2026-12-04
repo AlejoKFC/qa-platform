@@ -46,7 +46,8 @@
           "severity": "low",
           "evidence": "Customer typed the last 4 of SSN and zip in chat; confirm the client's policy allows this channel."
         }
-      ]
+      ],
+      "topic": "Disputed charges"
     },
     {
       "external_id": "demo-fintech-002",
@@ -91,7 +92,8 @@
           "severity": "high",
           "evidence": "Requesting card number plus PIN matches a social-engineering pattern; escalate to compliance."
         }
-      ]
+      ],
+      "topic": "Card issues"
     },
     {
       "external_id": "demo-fintech-003",
@@ -133,7 +135,8 @@
           "severity": "low",
           "evidence": "Verification happened outside this thread, so it cannot be confirmed from the interaction."
         }
-      ]
+      ],
+      "topic": "Account updates"
     },
     {
       "external_id": "demo-fintech-004",
@@ -173,7 +176,8 @@
           "severity": "medium",
           "evidence": "No timeframe or investigation for a delayed transfer."
         }
-      ]
+      ],
+      "topic": "Transfers and payments"
     }
   ]
 }

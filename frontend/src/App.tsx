@@ -1,6 +1,8 @@
 import { CSSProperties, useEffect, useState } from "react";
-import { ApiError, getMe, Me } from "./api";
+import { ApiError, getMe, Me, refreshSession } from "./api";
 import Login from "./Login";
+import SessionBanner from "./SessionBanner";
+import { clearAllDrafts } from "./session";
 import Workspace from "./Workspace";
 
 const TOKEN_KEY = "qa_token";
@@ -62,7 +64,17 @@ export default function App() {
       {!token ? (
         <Login onSignedIn={signIn} />
       ) : me ? (
-        <Workspace token={token} me={me} onSignOut={signOut} />
+        <>
+          <SessionBanner token={token} renew={refreshSession} onRenewed={signIn} onExpired={signOut} keepsDrafts />
+          <Workspace
+            token={token}
+            me={me}
+            onSignOut={() => {
+              clearAllDrafts();
+              signOut();
+            }}
+          />
+        </>
       ) : (
         <p className="status" role="status">
           {error ?? "Loading your campaign…"}

@@ -195,6 +195,7 @@ class Evaluation(Base):
         ),
         CheckConstraint(_in("status", REVIEW_STATUSES), name="status_valid"),
         Index("ix_evaluations_campaign_status", "campaign_id", "status"),
+        Index("ix_evaluations_campaign_topic", "campaign_id", "topic"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -215,6 +216,9 @@ class Evaluation(Base):
     provider: Mapped[str] = mapped_column(String(40), default="unknown", server_default="unknown")
     # Characters of the conversation the AI actually read; None = all of it (no partial analysis).
     analyzed_chars: Mapped[int | None] = mapped_column(Integer)
+    topic: Mapped[str | None] = mapped_column(String(60))  # main contact reason (closed list)
+    # When the high-severity alert of this analysis was posted to Slack (None = not yet).
+    slack_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _now()
 
 

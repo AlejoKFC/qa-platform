@@ -104,6 +104,9 @@ export type ReportSettings = {
   send_time: string;
   timezone: string;
   email_configured: boolean;
+  allowed_domains: string[];
+  recipients_changed_by: string | null;
+  recipients_changed_at: string | null;
   default_date: string;
   runs: ReportRun[];
 };
@@ -117,3 +120,27 @@ export const previewReport = (token: string, id: number, date: string) =>
   request<ReportPreview>(`${reportsPath(id)}/preview?date=${encodeURIComponent(date)}`, { token });
 export const sendReport = (token: string, id: number, date: string) =>
   request<ReportRun>(`${reportsPath(id)}/send`, { method: "POST", token, body: { report_date: date } });
+
+export type CampaignTopics = { topics: string[]; custom: boolean };
+export type SlackStatus = {
+  configured: boolean;
+  hint: string | null;
+  connected_at: string | null;
+  last_sent_at: string | null;
+  last_error: string | null;
+};
+const settingsPath = (id: number) => `/staff/campaigns/${id}`;
+export const getCampaignTopics = (token: string, id: number) =>
+  request<CampaignTopics>(`${settingsPath(id)}/topics`, { token });
+export const saveCampaignTopics = (token: string, id: number, topics: string[]) =>
+  request<CampaignTopics>(`${settingsPath(id)}/topics`, { method: "PUT", token, body: { topics } });
+export const getSlack = (token: string, id: number) => request<SlackStatus>(`${settingsPath(id)}/slack`, { token });
+export const connectSlack = (token: string, id: number, webhookUrl: string) =>
+  request<SlackStatus>(`${settingsPath(id)}/slack`, { method: "PUT", token, body: { webhook_url: webhookUrl } });
+export const disconnectSlack = (token: string, id: number) =>
+  request<void>(`${settingsPath(id)}/slack`, { method: "DELETE", token });
+export const testSlack = (token: string, id: number) =>
+  request<void>(`${settingsPath(id)}/slack/test`, { method: "POST", token });
+
+export const refreshStaffSession = (token: string) =>
+  request<{ access_token: string }>("/staff/auth/refresh", { method: "POST", token });
