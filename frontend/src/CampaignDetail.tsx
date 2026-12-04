@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { addAnalyst, approveCampaign, CampaignDetail as Detail, getCampaign, rejectCampaign, Role } from "./staffApi";
 import { formatDate } from "./hooks";
 import { CriteriaTable, StatusChip } from "./StaffCommon";
+import ImportCard from "./ImportCard";
 import ReportsCard from "./ReportsCard";
 import SlackCard from "./SlackCard";
 import TopicsCard from "./TopicsCard";
@@ -102,6 +103,7 @@ export default function CampaignDetail({ token, id, role, onBack, onContinueSetu
         </section>
       )}
 
+      {detail.status === "active" && <ImportCard token={token} campaignId={detail.id} role={role} />}
       {detail.status === "active" && <ReportsCard token={token} campaignId={detail.id} />}
       {detail.status === "active" && <SlackCard token={token} campaignId={detail.id} />}
       <TopicsCard token={token} campaignId={detail.id} />

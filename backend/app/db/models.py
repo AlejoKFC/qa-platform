@@ -30,6 +30,7 @@ UPLOAD_STATUSES = ("pending", "succeeded", "failed")
 REPORT_TRIGGERS = ("scheduled", "manual")
 REPORT_STATUSES = ("sent", "failed")
 JOB_STATUSES = ("ok", "failed")
+IMPORT_SOURCES = ("csv",)  # "zendesk" when the connector exists
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -171,8 +172,12 @@ class Interaction(Base):
     external_id: Mapped[str | None] = mapped_column(String(120))  # p. ej. id del ticket en Zendesk
     channel: Mapped[str] = mapped_column(String(10))
     agent_id: Mapped[int] = mapped_column(Integer)
-    content: Mapped[str] = mapped_column(Text)
+    content: Mapped[str] = mapped_column(Text)  # already anonymized when it comes from an import
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Which import brought it in (None = demo data): answers "where did this come from?".
+    import_batch_id: Mapped[int | None] = mapped_column(
+        ForeignKey("import_batches.id", ondelete="SET NULL"), index=True
+    )
     created_at: Mapped[datetime] = _now()
 
 
@@ -274,3 +279,30 @@ class JobRun(Base):
     summary: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime] = _now()
+
+
+class ImportBatch(Base):
+    """One import of interactions: who loaded what, when, and what happened to each row.
+
+    Only the counts are kept (never the file): the conversations live in `interactions`,
+    already anonymized, and the original file with customer data is not stored anywhere.
+    """
+
+    __tablename__ = "import_batches"
+    __table_args__ = (CheckConstraint(_in("source", IMPORT_SOURCES), name="source_valid"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    campaign_id: Mapped[int] = mapped_column(
+        ForeignKey("campaigns.id", ondelete="CASCADE"), index=True
+    )
+    source: Mapped[str] = mapped_column(String(20))
+    filename: Mapped[str | None] = mapped_column(String(255))
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    rows: Mapped[int] = mapped_column(Integer)
+    imported: Mapped[int] = mapped_column(Integer)
+    skipped_existing: Mapped[int] = mapped_column(Integer)
+    errors: Mapped[int] = mapped_column(Integer)
+    new_agents: Mapped[int] = mapped_column(Integer)
+    redactions: Mapped[dict[str, int]] = mapped_column(JSONB, default=dict)
+    created_by: Mapped[str] = mapped_column(String(120))  # staff username, or "cli"
+    created_at: Mapped[datetime] = _now()

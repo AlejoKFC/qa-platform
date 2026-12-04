@@ -10,7 +10,7 @@ import {
   Upload,
   uploadRubric,
 } from "./staffApi";
-import { CriteriaTable } from "./StaffCommon";
+import { CheckIcon, CriteriaTable, UploadIcon } from "./StaffCommon";
 
 type Props = { token: string; campaignId: number | null; onExit: () => void };
 type Step = 1 | 2 | 3 | 4;
@@ -270,23 +270,5 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (color: str
         <span className="swatch-value">{current.toUpperCase()}</span>
       </div>
     </fieldset>
-  );
-}
-
-function UploadIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 16V4" />
-      <path d="m6 10 6-6 6 6" />
-      <path d="M4 20h16" />
-    </svg>
-  );
-}
-
-function CheckIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="m5 12.5 4.5 4.5L19 7.5" />
-    </svg>
   );
 }
