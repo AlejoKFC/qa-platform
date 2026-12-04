@@ -5,6 +5,7 @@ from app.api import (
     agents,
     auth,
     campaign_settings,
+    imports,
     interactions,
     me,
     reports,
@@ -32,6 +33,7 @@ app.include_router(staff.router)
 app.include_router(reports.router)
 app.include_router(topics.router)
 app.include_router(campaign_settings.router)
+app.include_router(imports.router)
 
 
 @app.get("/health", tags=["health"])

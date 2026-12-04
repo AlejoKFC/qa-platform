@@ -54,8 +54,8 @@ def _clean_tables() -> Iterator[None]:
     with engine.begin() as conn:
         conn.execute(
             text(
-                "TRUNCATE job_runs, report_runs, evaluations, interactions, agents, rubrics, "
-                "rubric_uploads, users, campaigns, staff_users "
+                "TRUNCATE import_batches, job_runs, report_runs, evaluations, interactions, "
+                "agents, rubrics, rubric_uploads, users, campaigns, staff_users "
                 "RESTART IDENTITY CASCADE"
             )
         )

@@ -4,8 +4,9 @@ Plataforma interna para evaluar chats y emails con una rúbrica por campaña (cl
 propone y el analista aprueba. **Estado actual:** base técnica (login por campaña, aislamiento de
 datos, PostgreSQL, migraciones) y módulo de IA (evaluación con rúbrica por campaña, probado con un
 simulador y con evaluaciones importadas), flujo de revisión del analista con métricas de
-concordancia y tiempo, panel de agentes y reporte diario por correo. Pendiente: alertas inmediatas
-a Slack, ingesta real desde Zendesk y probar un modelo de IA real.
+concordancia y tiempo, panel de agentes, reporte diario por correo, alertas a Slack e ingesta de
+interacciones por CSV con anonimización. Pendiente: conector directo con Zendesk y probar un modelo
+de IA real.
 
 > Todos los datos son sintéticos. Las campañas de demo son ficticias.
 
@@ -209,6 +210,35 @@ animaciones cortas con curvas `ease-out` (todas por debajo de 320 ms).
 El logo no está incluido: guarda el archivo blanco de la marca como
 `frontend/public/logo-horatio-white.svg` y aparecerá en la cabecera.
 
+## Ingesta de interacciones (CSV)
+
+Los chats y tickets entran desde un CSV exportado (por ejemplo, de Zendesk). Es la capa 1 de la
+plataforma: lo importado lo analiza la IA en la siguiente corrida nocturna.
+
+- **Portal de staff** → campaña activa → *Import interactions*: elegir el archivo, *Check file*
+  (revisa todo y no guarda nada) y luego *Import*. Muestra filas listas, ya cargadas, con error
+  (fila y motivo), agentes nuevos y cuántos datos personales se ocultaron. Solo developers.
+- **Consola:** `python -m app.cli import-interactions --campaign demo-ecommerce --file
+  ../data/imports/sample_interactions.csv [--dry-run]`.
+- **Formato y ejemplos:** `data/imports/README.md` (columnas `external_id`, `channel`,
+  `agent_name`, `agent_id`, `occurred_at`, `transcript`) y dos archivos sintéticos de prueba, uno
+  con errores a propósito.
+
+Reglas:
+
+- **Anonimización antes de guardar:** correos, teléfonos, tarjetas (con verificación Luhn), SSN,
+  PIN/CVV junto a la palabra y números largos se reemplazan por `[EMAIL]`, `[PHONE]`, `[CARD]`…
+  El archivo original no se guarda. **No detecta nombres ni direcciones** (eso pide un modelo de
+  reconocimiento de entidades).
+- **Sin duplicados:** `external_id` es único por campaña; importar el mismo export dos veces no
+  cambia nada. Dos importaciones simultáneas de una campaña se hacen una después de la otra.
+- **Agentes:** se buscan por `agent_id` y, si no viene, por nombre completo sin distinguir
+  mayúsculas; si no existen, se crean.
+- **Filas malas no frenan el archivo:** se reportan y se saltan; el resto se guarda junto.
+- **Trazabilidad:** cada importación queda en `import_batches` (quién, cuándo, archivo, conteos)
+  y cada interacción sabe de qué importación vino.
+- Límites: 5 MB, 5.000 filas y 50.000 caracteres por conversación.
+
 ## Seguridad e integridad (resumen)
 
 - **Login:** 5 intentos fallidos por usuario (50 por IP) en 15 minutos y luego 429; máximo 4
@@ -225,6 +255,8 @@ El logo no está incluido: guarda el archivo blanco de la marca como
 - **Reporte por correo:** destinatarios solo de dominios permitidos (`REPORT_ALLOWED_DOMAINS`),
   quién y cuándo cambió la lista queda registrado, y *Send now* tiene un tope de 5 envíos por hora.
 - **Mensajes:** todos los errores que llegan a la interfaz están en inglés, como el resto de la UI.
+- **Ingesta:** los datos personales del cliente se ocultan antes de llegar a la BD y la respuesta
+  de la API nunca incluye texto de las conversaciones (solo conteos y motivos por fila).
 
 Detalle y respuestas para la entrevista en `docs/decisiones.md`.
 
@@ -240,9 +272,9 @@ docker compose exec backend mypy app tests
 
 ```
 .devcontainer/  GitHub Codespaces: arranque automático (setup.sh crea .env, start.sh levanta todo)
-backend/   FastAPI + SQLAlchemy + Alembic (app/core, db, api, services, ai, reports, jobs)
+backend/   FastAPI + SQLAlchemy + Alembic (app/core, db, api, services, ai, ingest, reports, jobs)
 frontend/  React + Vite + TypeScript (Vite reenvía /api al backend)
-data/      datos sintéticos (a futuro)
+data/      archivos sintéticos de ejemplo para importar (data/imports)
 docs/      decisiones de diseño y preguntas de entrevista
 ```
 
@@ -334,8 +366,9 @@ Cómo se usa:
 
 ## Siguientes pasos
 
-**Ya hecho en el MVP:** cola de revisión priorizada, panel de agentes (perfil y ranking), temas
-recurrentes, evaluación nocturna, alertas a Slack, reporte diario por correo y los pendientes de la
+**Ya hecho en el MVP:** ingesta por CSV con anonimización, cola de revisión priorizada, panel de
+agentes (perfil y ranking), temas recurrentes, evaluación nocturna, alertas a Slack, reporte diario
+por correo y los pendientes de la
 revisión de seguridad (límite de login, bloqueo de decisiones simultáneas, tiempo activo, dominios
 permitidos, sesión con aviso y borrador).
 
@@ -343,8 +376,11 @@ permitidos, sesión con aviso y borrador).
 
 1. **Probar el proveedor real** con una API key (la API de Anthropic es de pago) y medir la
    concordancia contra puntajes de un analista humano sobre la misma muestra.
-2. **Ingesta real:** hoy los datos entran con `seed-demo`. Falta un endpoint o job que traiga
-   tickets y chats desde Zendesk (o un CSV exportado), sin duplicar y con anonimización.
+2. **Conector con Zendesk:** hoy se importa un CSV exportado a mano. El siguiente paso es un job
+   que traiga los tickets y chats cerrados desde la API de Zendesk y los pase por el mismo
+   `ingest()` (mismas reglas, anonimización y deduplicación). Requiere un token de Zendesk de la
+   empresa y confirmar el formato real de sus exportaciones.
+   Mejorar la anonimización con un modelo que detecte nombres y direcciones.
 3. **Confirmar con Horatio** qué herramientas usa (Zendesk, Slack, correo corporativo), el volumen
    por campaña y la política de datos de los clientes de EE. UU. antes de conectar nada real.
 

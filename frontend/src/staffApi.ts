@@ -144,3 +144,34 @@ export const testSlack = (token: string, id: number) =>
 
 export const refreshStaffSession = (token: string) =>
   request<{ access_token: string }>("/staff/auth/refresh", { method: "POST", token });
+
+export type ImportResult = {
+  dry_run: boolean;
+  rows: number;
+  imported: number;
+  skipped_existing: number;
+  new_agents: string[];
+  errors: number;
+  error_messages: string[];
+  redactions: Record<string, number>;
+  batch_id: number | null;
+};
+export type ImportBatch = {
+  id: number;
+  filename: string | null;
+  rows: number;
+  imported: number;
+  skipped_existing: number;
+  errors: number;
+  new_agents: number;
+  redactions: Record<string, number>;
+  created_by: string;
+  created_at: string;
+};
+const importsPath = (id: number) => `/staff/campaigns/${id}/imports`;
+export const listImports = (token: string, id: number) => request<ImportBatch[]>(importsPath(id), { token });
+export const importInteractions = (token: string, id: number, file: File, dryRun: boolean) => {
+  const form = new FormData();
+  form.append("file", file);
+  return request<ImportResult>(`${importsPath(id)}?dry_run=${dryRun}`, { method: "POST", token, form });
+};

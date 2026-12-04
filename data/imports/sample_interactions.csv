@@ -1,0 +1,25 @@
+external_id,channel,agent_name,agent_id,occurred_at,transcript
+ZD-50101,chat,Laura Vargas Prieto,zd-agent-201,2026-12-03T09:12:00-05:00,"Customer: Hi, my order 4401927 never arrived.
+Agent: Hi! Thanks for contacting us, I'm sorry for the trouble. Can you confirm the email on the account?
+Customer: jordan.demo@example.com
+Agent: Thanks, you're verified. I see the package was lost, so I've sent a replacement today.
+Agent: Is there anything else I can help with?"
+ZD-50102,chat,Daniel Herrera Gil,,2026-12-03T10:40:00-05:00,"Customer: I was charged twice.
+Agent: What's the order number?
+Customer: 1077. You can call me at (555) 201-3344.
+Agent: Refunds take 5 days."
+ZD-50103,email,Sofía Rendón Arias,zd-agent-305,2026-12-03T11:05:00-05:00,"Subject: Wrong size
+Customer: I received the wrong size, can I exchange it? My card ending is on file but here it is 4111 1111 1111 1111.
+Agent: Hello, thank you for writing in, and please never share your full card number by email. Returns are accepted within 30 days and I've attached a prepaid label.
+Agent: Is there anything else I can help with?"
+ZD-50104,chat,Sofía Rendón Arias,zd-agent-305,2026-12-03T13:22:00-05:00,"Customer: Where is my package?
+Agent: Hi! Before I check, can you confirm the email on the account?
+Customer: alex.demo@example.com
+Agent: Thanks, you're verified. It is out for delivery today.
+Agent: Is there anything else I can help with?"
+ZD-50105,ticket,Andrés Castaño Mora,,2026-12-03 15:47:00,"Subject: Return
+Customer: I want to return a jacket.
+Agent: Just send it back."
+ZD-50106,chat,laura vargas prieto,zd-agent-201,2026-12-03T16:30:00-05:00,"Customer: My package arrived damaged.
+Agent: whatever, it says delivered.
+Customer: That's not helpful at all."

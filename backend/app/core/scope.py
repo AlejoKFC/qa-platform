@@ -1,9 +1,9 @@
 from sqlalchemy import Select, select
 
-from app.db.models import Agent, Evaluation, Interaction, Rubric
+from app.db.models import Agent, Evaluation, ImportBatch, Interaction, Rubric
 
 
-def scoped_select[M: (Interaction, Rubric, Evaluation, Agent)](
+def scoped_select[M: (Interaction, Rubric, Evaluation, Agent, ImportBatch)](
     model: type[M], campaign_id: int
 ) -> Select[M]:
     """Único punto por donde se consultan datos de una campaña.

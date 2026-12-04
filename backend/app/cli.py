@@ -14,6 +14,8 @@ from app.ai.providers import get_provider
 from app.core.config import get_settings
 from app.db.models import Campaign
 from app.db.session import SessionLocal
+from app.ingest.csv_source import FileError, parse_csv
+from app.ingest.service import ingest
 from app.jobs.nightly import evaluate_campaign
 from app.jobs.scheduler import run_forever
 from app.reports.data import yesterday
@@ -56,6 +58,15 @@ def _build_parser() -> argparse.ArgumentParser:
     imp.add_argument("--campaign", required=True, help="slug de la campaña")
     imp.add_argument("--file", required=True, help="archivo JSON con las evaluaciones")
 
+    ingest_cmd = sub.add_parser(
+        "import-interactions", help="Carga chats/tickets desde un CSV (anonimiza antes de guardar)"
+    )
+    ingest_cmd.add_argument("--campaign", required=True, help="slug de la campaña")
+    ingest_cmd.add_argument("--file", required=True, help="CSV (formato: data/imports/README.md)")
+    ingest_cmd.add_argument(
+        "--dry-run", action="store_true", help="solo revisa el archivo, no guarda nada"
+    )
+
     base = sub.add_parser(
         "set-baseline", help="Fija los segundos de revisión manual por interacción"
     )
@@ -87,6 +98,34 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     sub.add_parser("seed-demo", help="Carga campañas y datos sintéticos de ejemplo")
     return parser
+
+
+def _import_interactions(db: Session, slug: str, path: Path, dry_run: bool) -> int:
+    target = _campaign(db, slug)
+    if target.status != "active":
+        raise ValueError(f"la campaña '{slug}' no está activa")
+    raw = path.read_bytes()
+    result = ingest(
+        db,
+        target,
+        parse_csv(raw),
+        created_by="cli",
+        timezone=get_settings().report_timezone,
+        filename=path.name,
+        raw=raw,
+        dry_run=dry_run,
+    )
+    verb = "Se importarían" if dry_run else "Importadas"
+    print(
+        f"{verb}: {result.imported} de {result.rows} | Ya existían: {result.skipped_existing} "
+        f"| Con error: {result.errors} | Agentes nuevos: {len(result.new_agents)}"
+    )
+    if result.redactions:
+        hidden = ", ".join(f"{label} {count}" for label, count in sorted(result.redactions.items()))
+        print(f"Datos personales ocultados: {hidden}")
+    for problem in result.error_messages:
+        print(f"  - {problem}", file=sys.stderr)
+    return 1 if result.errors else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -148,6 +187,8 @@ def main(argv: list[str] | None = None) -> int:
                 for problem in result.errors:
                     print(f"  - {problem}", file=sys.stderr)
                 return 1 if result.errors else 0
+            elif args.command == "import-interactions":
+                return _import_interactions(db, args.campaign, Path(args.file), args.dry_run)
             elif args.command == "set-baseline":
                 target = get_campaign_by_slug(db, args.campaign)
                 if target is None:
@@ -182,6 +223,9 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 for line in seed_demo(db) or ["nada que crear: los datos demo ya existen"]:
                     print(line)
+    except FileError as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
     except ReportError as error:
         print(f"Error: {error.message}", file=sys.stderr)
         return 1

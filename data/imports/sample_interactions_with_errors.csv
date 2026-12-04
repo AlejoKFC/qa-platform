@@ -1,0 +1,12 @@
+external_id,channel,agent_name,agent_id,occurred_at,transcript
+ZD-50201,chat,Daniel Herrera Gil,,2026-12-03T09:00:00-05:00,"Customer: Can I change the address?
+Agent: Hi! Yes, I've updated it.
+Agent: Is there anything else I can help with?"
+ZD-50202,phone,Daniel Herrera Gil,,2026-12-03T09:30:00-05:00,Agent: Hello?
+ZD-50203,chat,Daniel Herrera Gil,,yesterday,"Agent: Hi!
+Customer: Hi"
+ZD-50204,chat,,,2026-12-03T10:00:00-05:00,"Agent: Hi!
+Customer: Hi"
+ZD-50201,chat,Daniel Herrera Gil,,2026-12-03T10:15:00-05:00,Agent: Hi again!
+ZD-50205,chat,Daniel Herrera Gil,,2026-12-03T10:30:00-05:00,"Customer: hello?
+Customer: anyone there?"
