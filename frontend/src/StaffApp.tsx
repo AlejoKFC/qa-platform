@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "./api";
+import SessionBanner from "./SessionBanner";
 import CampaignDetail from "./CampaignDetail";
 import CampaignsMenu from "./CampaignsMenu";
 import CampaignWizard from "./CampaignWizard";
-import { listCampaigns, staffMe, StaffMe } from "./staffApi";
+import { listCampaigns, refreshStaffSession, staffMe, StaffMe } from "./staffApi";
 import StaffLogin from "./StaffLogin";
 
 const TOKEN_KEY = "qa_staff_token";
@@ -90,6 +91,7 @@ export default function StaffApp() {
           <button type="button" className="link" onClick={signOut}>Sign out</button>
         </div>
       </header>
+      <SessionBanner token={token} renew={refreshStaffSession} onRenewed={signIn} onExpired={signOut} />
 
       <nav className="tabs" aria-label="Sections">
         {tabs.map((t) => (

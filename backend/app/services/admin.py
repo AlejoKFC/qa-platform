@@ -31,14 +31,14 @@ def create_campaign(
     channels: list[str] | None = None,
 ) -> Campaign:
     if not _SLUG.match(slug):
-        raise ValueError("slug inválido: usa minúsculas, números y guiones (2-60 caracteres)")
+        raise ValueError("Invalid slug: use lowercase letters, numbers and hyphens (2-60 chars)")
     if not name.strip():
-        raise ValueError("el nombre de la campaña no puede estar vacío")
+        raise ValueError("The campaign name cannot be empty")
     if get_campaign_by_slug(db, slug) is not None:
-        raise ValueError(f"ya existe una campaña con slug '{slug}'")
+        raise ValueError(f"A campaign with slug '{slug}' already exists")
     chosen = channels or list(CHANNELS)
     if not set(chosen) <= set(CHANNELS):
-        raise ValueError(f"canales válidos: {', '.join(CHANNELS)}")
+        raise ValueError(f"Valid channels: {', '.join(CHANNELS)}")
     campaign = Campaign(
         slug=slug, name=name.strip(), branding=branding or {}, settings={"channels": chosen}
     )
@@ -49,11 +49,11 @@ def create_campaign(
 
 def create_user(db: Session, username: str, password: str, campaign: Campaign) -> User:
     if not 3 <= len(username) <= 60:
-        raise ValueError("el usuario debe tener entre 3 y 60 caracteres")
+        raise ValueError("The username must be 3 to 60 characters long")
     if len(password) < MIN_PASSWORD_LENGTH:
-        raise ValueError(f"la contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres")
+        raise ValueError(f"The password must be at least {MIN_PASSWORD_LENGTH} characters long")
     if db.scalar(select(User).where(User.username == username)) is not None:
-        raise ValueError(f"ya existe el usuario '{username}'")
+        raise ValueError(f"The username '{username}' is already taken")
     user = User(
         username=username,
         password_hash=hash_password(password),

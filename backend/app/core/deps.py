@@ -74,3 +74,14 @@ def require_role(role: str) -> Callable[[StaffUser], StaffUser]:
 
 Developer = Annotated[StaffUser, Depends(require_role("developer"))]
 Manager = Annotated[StaffUser, Depends(require_role("manager"))]
+
+
+def bearer_token(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+) -> str:
+    if credentials is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid session")
+    return credentials.credentials
+
+
+BearerToken = Annotated[str, Depends(bearer_token)]

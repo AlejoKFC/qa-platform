@@ -12,7 +12,7 @@ from app.ai.evaluator import evaluate
 from app.ai.providers.mock import MockProvider
 from app.ai.schemas import Criterion
 from app.ai.topics import DEFAULT_TOPICS, OTHER, campaign_topics, clean_topics, normalize_topic
-from app.db.models import Evaluation
+from app.db.models import Campaign, Evaluation, Interaction, Rubric
 from app.services.evaluation import evaluate_pending, import_evaluations
 from tests.helpers import (
     add_interaction,
@@ -127,8 +127,14 @@ def test_imported_evaluations_keep_their_topic(db: Session) -> None:
 
 
 def _evaluated(
-    db: Session, campaign, rubric, topic: str, score: float, days_ago: int, high: bool = False
-):  # type: ignore[no-untyped-def]
+    db: Session,
+    campaign: Campaign,
+    rubric: Rubric,
+    topic: str,
+    score: float,
+    days_ago: int,
+    high: bool = False,
+) -> Interaction:
     interaction = add_interaction(db, campaign, "Agent: hi")
     interaction.occurred_at = datetime.now(UTC) - timedelta(days=days_ago)
     db.add(

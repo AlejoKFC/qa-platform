@@ -70,7 +70,7 @@ def _text(report: DailyReport, app_url: str) -> str:
         f"Average QA score: {_num(report.average_score)}",
         f"With high-severity alerts: {report.with_high_alerts}",
         f"Reviewed by analysts: {report.reviewed}"
-        f" (AI-analyst agreement {_num(report.agreement_rate, '%')})",
+        f" (AI-analyst agreement {_num(report.agreement_rate, '%')} of criteria, ±10 pts)",
         f"Review queue now: {report.backlog_pending} pending, {report.backlog_on_hold} on hold",
     ]
     if report.attention:
@@ -168,7 +168,7 @@ def _kpis(report: DailyReport) -> str:
     if report.agreement_rate is not None:
         agreement = (
             f'<div style="font-size:13px;color:{MUTED};padding:4px 6px 0;">'
-            f"AI-analyst agreement on yesterday's reviews: "
+            f"AI-analyst agreement on yesterday's reviews (criteria within ±10 points): "
             f'<b style="color:{INK};">{report.agreement_rate:g}%</b></div>'
         )
     return f"""<tr><td style="padding:18px 22px 6px;">

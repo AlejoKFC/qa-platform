@@ -104,6 +104,9 @@ export type ReportSettings = {
   send_time: string;
   timezone: string;
   email_configured: boolean;
+  allowed_domains: string[];
+  recipients_changed_by: string | null;
+  recipients_changed_at: string | null;
   default_date: string;
   runs: ReportRun[];
 };
@@ -138,3 +141,6 @@ export const disconnectSlack = (token: string, id: number) =>
   request<void>(`${settingsPath(id)}/slack`, { method: "DELETE", token });
 export const testSlack = (token: string, id: number) =>
   request<void>(`${settingsPath(id)}/slack/test`, { method: "POST", token });
+
+export const refreshStaffSession = (token: string) =>
+  request<{ access_token: string }>("/staff/auth/refresh", { method: "POST", token });

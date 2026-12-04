@@ -24,17 +24,22 @@ def _normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().casefold()
 
 
-def verify_quotes(output: ModelOutput, content: str) -> ModelOutput:
-    """Descarta citas que NO están textualmente en una línea de la conversación.
+MIN_QUOTE_CHARS = 8  # "ok" or "Thanks" would match (and highlight) half the conversation
 
-    Así la interfaz nunca resalta texto que el modelo inventó o parafraseó.
+
+def verify_quotes(output: ModelOutput, content: str) -> ModelOutput:
+    """Descarta citas que NO están textualmente en una línea de la conversación, y las demasiado
+    cortas para señalar un lugar concreto.
+
+    Así la interfaz nunca resalta texto que el modelo inventó, parafraseó o que es genérico.
     """
     lines = [_normalize(line) for line in content.splitlines()]
     for result in output.criteria.values():
         result.quotes = [
             q
             for q in result.quotes
-            if _normalize(q) and any(_normalize(q) in line for line in lines)
+            if len(_normalize(q)) >= MIN_QUOTE_CHARS
+            and any(_normalize(q) in line for line in lines)
         ]
     return output
 
