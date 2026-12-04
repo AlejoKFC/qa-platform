@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import AuthShell from "./AuthShell";
 import { staffLogin } from "./staffApi";
 
 export default function StaffLogin({ onSignedIn }: { onSignedIn: (token: string) => void }) {
@@ -21,9 +22,16 @@ export default function StaffLogin({ onSignedIn }: { onSignedIn: (token: string)
   };
 
   return (
-    <main className="login">
-      <h1>Developer access</h1>
-      <p className="lede">Sign in to set up campaigns and analyst accounts. Managers sign in here to approve requests.</p>
+    <AuthShell
+      kicker="Staff access"
+      title="Campaign setup"
+      lede="Developers set up campaigns and analyst accounts. Managers sign in here to approve requests."
+      points={[
+        "Upload the client's rubric and check how the AI reads it.",
+        "Import interactions, with customer data removed before saving.",
+        "Staff accounts never see customer conversations.",
+      ]}
+    >
       <form onSubmit={submit}>
         <label>
           Username
@@ -37,6 +45,6 @@ export default function StaffLogin({ onSignedIn }: { onSignedIn: (token: string)
         <button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
       </form>
       <p className="login-foot"><a href="#/">← Analyst sign in</a></p>
-    </main>
+    </AuthShell>
   );
 }

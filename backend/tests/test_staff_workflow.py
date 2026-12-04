@@ -243,3 +243,47 @@ def test_same_name_gets_a_unique_slug_and_approval_versions_the_rubric(
     slugs = {c.slug for c in db.scalars(select(Campaign)) if c.id in (first, second)}
     assert len(slugs) == 2
     assert db.scalars(select(Rubric)).all() == []  # la rúbrica activa nace solo al aprobar
+
+
+def test_drafts_can_be_deleted_but_live_campaigns_cannot(client: TestClient, db: Session) -> None:
+    _staff(db)
+    dev, boss = staff_headers(client, "dev.one"), staff_headers(client, "boss.one")
+    draft_id = _draft(client, dev)
+    _upload(client, dev, draft_id, "rubric.csv", GOOD_CSV)  # its upload goes with it
+    assert client.delete(f"/staff/campaigns/{draft_id}", headers=boss).status_code == 403
+    assert client.delete(f"/staff/campaigns/{draft_id}", headers=dev).status_code == 204
+    assert db.get(Campaign, draft_id) is None
+    assert client.delete(f"/staff/campaigns/{draft_id}", headers=dev).status_code == 404
+
+    pending_id = _draft(client, dev)
+    _upload(client, dev, pending_id, "rubric.csv", GOOD_CSV)
+    client.post(f"/staff/campaigns/{pending_id}/submit", headers=dev)
+    blocked = client.delete(f"/staff/campaigns/{pending_id}", headers=dev)
+    assert blocked.status_code == 409 and "Only drafts" in blocked.json()["detail"]
+
+    client.post(f"/staff/campaigns/{pending_id}/reject", json={"note": "Fix it"}, headers=boss)
+    assert client.delete(f"/staff/campaigns/{pending_id}", headers=dev).status_code == 204
+
+    live = make_campaign_with_user(db, "live", "ana.live")
+    assert client.delete(f"/staff/campaigns/{live.id}", headers=dev).status_code == 409
+
+
+def test_active_campaigns_show_an_overview_of_counts(client: TestClient, db: Session) -> None:
+    _staff(db)
+    dev = staff_headers(client, "dev.one")
+    live = make_campaign_with_user(db, "live", "ana.live")
+    overview = client.get(f"/staff/campaigns/{live.id}", headers=dev).json()["overview"]
+    assert overview == {
+        "interactions": 0,
+        "analyzed": 0,
+        "awaiting_decision": 0,
+        "reviewed": 0,
+        "last_import_at": None,
+        "last_import_by": None,
+        "report_recipients": 0,
+        "slack_connected": False,
+    }
+    assert (
+        client.get(f"/staff/campaigns/{_draft(client, dev)}", headers=dev).json()["overview"]
+        is None
+    )

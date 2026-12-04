@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import StaffApp from "./StaffApp";
+import "@fontsource-variable/inter"; // bundled: every PC sees the same font, no external request
 import "./theme.css";
 import "./styles.css";
 

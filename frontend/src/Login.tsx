@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { login } from "./api";
+import AuthShell from "./AuthShell";
 
 export default function Login({ onSignedIn }: { onSignedIn: (token: string) => void }) {
   const [username, setUsername] = useState("");
@@ -22,9 +23,16 @@ export default function Login({ onSignedIn }: { onSignedIn: (token: string) => v
   };
 
   return (
-    <main className="login">
-      <h1>Quality Platform</h1>
-      <p className="lede">Sign in with your analyst account. You will only see the campaign assigned to you.</p>
+    <AuthShell
+      kicker="Analyst sign in"
+      title="Welcome back"
+      lede="Sign in with your analyst account. You will only see the campaign assigned to you."
+      points={[
+        "The AI scores every chat and ticket against the client's rubric.",
+        "Your review queue starts with the cases that need you most.",
+        "Approve, correct or keep in review: you have the last word.",
+      ]}
+    >
       <form onSubmit={submit}>
         <label>
           Username
@@ -37,7 +45,7 @@ export default function Login({ onSignedIn }: { onSignedIn: (token: string) => v
         {error && <p className="error" role="alert">{error}</p>}
         <button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
       </form>
-      <p className="login-foot"><a href="#/staff">Developer access →</a></p>
-    </main>
+      <p className="login-foot"><a href="#/staff">Staff access →</a></p>
+    </AuthShell>
   );
 }

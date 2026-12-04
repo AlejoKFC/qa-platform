@@ -128,14 +128,18 @@ probar el flujo. Nunca pegues datos reales de clientes en un chat.
 
 ## Portal de staff (developers y managers)
 
-Entra por `http://localhost:5173/#/staff` (enlace "Developer access" en el login de analistas). Es un
+Entra por `http://localhost:5173/#/staff` (enlace "Staff access" en el login de analistas). Es un
 portal aparte, con sesiones separadas: un token de analista no sirve en staff y al revés. **Staff nunca
 ve conversaciones de clientes**, solo la configuración de las campañas.
 
 - **Developer:** ve el menú con todas las campañas, entra a cada una, y crea una nueva con un
   asistente de 3 pasos: (1) datos básicos, (2) subir la rúbrica de la empresa y analizarla (si falla:
   mensaje, pistas, reintentar o subir otro archivo), (3) revisar los criterios extraídos y enviar la
-  solicitud. Queda **pendiente de aprobación**. Los borradores se guardan en el servidor.
+  solicitud. Queda **pendiente de aprobación**. Los borradores se guardan en el servidor y se pueden
+  **borrar** mientras nunca hayan estado activos (borrador o con cambios pedidos).
+- **Página de campaña:** menú lateral (Overview, Data import, Notifications, Contact topics, Rubric,
+  Analysts). *Overview* muestra conteos (interacciones, pendientes de decisión, revisadas, analistas)
+  y una lista de configuración: rúbrica, última importación, destinatarios del reporte, Slack y analistas.
 - **Manager:** pestaña "Approvals": aprueba o pide cambios (con nota). **No puede aprobar su propia
   solicitud.** Al aprobar nace la rúbrica activa y se pueden crear cuentas de analistas.
 - Usuarios demo: `dev.demo` y `manager.demo` (clave `DEMO_PASSWORD`). Hay una campaña "Healthcare Demo"
