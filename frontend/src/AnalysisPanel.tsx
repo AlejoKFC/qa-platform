@@ -6,6 +6,16 @@ import { activeSeconds, clearActiveSeconds } from "./reviewTimer";
 import { clearDraft, loadDraft, saveDraft } from "./session";
 
 const SEVERITY: Record<Alert["severity"], string> = { high: "High", medium: "Medium", low: "Low" };
+const SEVERITY_ORDER: Alert["severity"][] = ["high", "medium", "low"];
+
+const readable = (type: string) => {
+  const text = type.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+/** Most serious first, so the alert that put the case at the top of the queue is the first one read. */
+const bySeverity = (alerts: Alert[]) =>
+  [...alerts].sort((a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity));
 
 type Props = {
   token: string;
@@ -142,10 +152,13 @@ export default function AnalysisPanel({ token, interactionId, contentLength, eva
           Check the middle part yourself before approving.
         </p>
       )}
-      <p className="meta how">
-        The total is the weighted average of the criteria that apply. A critical criterion that fails raises an alert
-        instead of being averaged away.
-      </p>
+      <details className="how">
+        <summary>How the total works</summary>
+        <p className="meta">
+          The total is the weighted average of the criteria that apply. A critical criterion that fails raises an alert
+          instead of being averaged away.
+        </p>
+      </details>
 
       {evaluation.status === "on_hold" && (
         <p className="notice" role="note">
@@ -154,14 +167,24 @@ export default function AnalysisPanel({ token, interactionId, contentLength, eva
       )}
 
       {evaluation.alerts.length > 0 && (
-        <ul className="alert-list">
-          {evaluation.alerts.map((a, i) => (
-            <li key={i}>
-              <span className={`sev ${a.severity}`}>{SEVERITY[a.severity]} severity</span> · {a.type.replace(/_/g, " ")}
-              <div className="meta">{a.evidence}</div>
-            </li>
-          ))}
-        </ul>
+        <section className="alerts" aria-label="Alerts">
+          <p className="alerts-summary">
+            Alerts
+            {SEVERITY_ORDER.map((severity) => {
+              const count = evaluation.alerts.filter((a) => a.severity === severity).length;
+              return count > 0 ? <span key={severity} className={`sev-count ${severity}`}>{count} {severity}</span> : null;
+            })}
+          </p>
+          <ul className="alert-list">
+            {bySeverity(evaluation.alerts).map((a, i) => (
+              <li key={i} className={a.severity}>
+                <span className={`sev ${a.severity}`}>{SEVERITY[a.severity]}</span>
+                <span className="alert-type">{readable(a.type)}</span>
+                <span className="alert-evidence">{a.evidence}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <ul className="criteria">
@@ -221,11 +244,16 @@ export default function AnalysisPanel({ token, interactionId, contentLength, eva
               )}
               <figure className="citation">
                 <figcaption>
-                  {c.source ? "Rubric citation" : "Rubric criterion"} · {evaluation.rubric_source_filename ?? "Company rubric"}
-                  {c.source_ref ? ` · ${c.source_ref}` : ""} · v{evaluation.rubric_version}
+                  Rubric{c.source_ref ? ` · ${c.source_ref.toLowerCase()}` : ""} · weight {c.weight}
+                  {c.critical ? " · critical" : ""}
                 </figcaption>
-                <blockquote>{c.source ?? c.description}</blockquote>
-                <span className="meta">Weight {c.weight}{c.critical ? " · Critical criterion" : ""}</span>
+                <blockquote>{c.description}</blockquote>
+                {c.source && (
+                  <details className="source">
+                    <summary>Original text in {evaluation.rubric_source_filename ?? "the company rubric"} (v{evaluation.rubric_version})</summary>
+                    <code>{c.source}</code>
+                  </details>
+                )}
               </figure>
             </li>
           );

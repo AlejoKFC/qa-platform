@@ -42,6 +42,14 @@ export const scoreClass = (score: number) => (score >= 80 ? "good" : score >= 60
 export const formatDate = (iso: string) =>
   new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 
+/** For dense lists: "Nov 30, 10:00 PM" this year, "Nov 30, 2025" for older cases. */
+export const formatShort = (iso: string) => {
+  const date = new Date(iso);
+  return date.getFullYear() === new Date().getFullYear()
+    ? date.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+    : date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+};
+
 export const CHANNEL_LABEL = { chat: "Chat", ticket: "Ticket" } as const;
 
 export const STATUS_LABEL = {

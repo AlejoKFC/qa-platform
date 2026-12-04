@@ -15,7 +15,7 @@ import {
 } from "./api";
 import AgentSearch from "./AgentSearch";
 import AnalysisPanel from "./AnalysisPanel";
-import { CHANNEL_LABEL, formatDate, scoreClass, STATUS_LABEL } from "./hooks";
+import { CHANNEL_LABEL, formatDate, formatShort, scoreClass, STATUS_LABEL } from "./hooks";
 import { isTyping, ShortcutsHelp } from "./shortcuts";
 import Transcript, { Mark } from "./Transcript";
 import { useActiveReviewTimer } from "./reviewTimer";
@@ -328,10 +328,7 @@ export default function InteractionsPage({ token, channel, agent, openId, onFilt
                     <li key={item.id}>
                       <button type="button" className="row" aria-current={selected?.id === item.id} onClick={() => pick(item.id)}>
                         <span className="row-top">
-                          <span className="row-meta">
-                            <span className="channel">{CHANNEL_LABEL[item.channel]}</span>
-                            {item.agent_name} · {formatDate(item.occurred_at)}
-                          </span>
+                          <span className="row-agent">{item.agent_name}</span>
                           {item.total !== null ? (
                             <span className={`score ${scoreClass(item.total)}`}>{item.total}</span>
                           ) : (
@@ -339,10 +336,9 @@ export default function InteractionsPage({ token, channel, agent, openId, onFilt
                           )}
                         </span>
                         <span className="row-sub">
-                          {item.status && <span className={`state ${item.status}`}>{STATUS_LABEL[item.status]}</span>}
-                          {item.has_high_alert && <span className="flag-high">High alert</span>}
-                          {item.topic && <span className="topic-tag">{item.topic}</span>}
-                          {item.alert_count > 0 && <span className="alerts-count">{item.alert_count} {item.alert_count === 1 ? "alert" : "alerts"}</span>}
+                          <span className="row-date">{formatShort(item.occurred_at)}</span>
+                          <RowFlags item={item} view={view} />
+                          {item.topic && <span className="row-topic">{item.topic}</span>}
                         </span>
                         <span className="row-preview">{item.preview}</span>
                       </button>
@@ -444,5 +440,25 @@ export default function InteractionsPage({ token, channel, agent, openId, onFilt
       </div>
       {showHelp && <ShortcutsHelp onClose={() => setShowHelp(false)} />}
     </div>
+  );
+}
+
+/** One signal per row: the most serious alert, and the status only when it is news in that view. */
+function RowFlags({ item, view }: { item: InteractionSummary; view: ListView }) {
+  const others = item.alert_count - 1;
+  const showStatus = item.status !== null && (view === "all" || item.status === "on_hold");
+  return (
+    <>
+      {item.has_high_alert ? (
+        <span className="flag-high" title={`${item.alert_count} ${item.alert_count === 1 ? "alert" : "alerts"}`}>
+          High alert{others > 0 ? ` +${others}` : ""}
+        </span>
+      ) : (
+        item.alert_count > 0 && (
+          <span className="flag-warn">{item.alert_count} {item.alert_count === 1 ? "alert" : "alerts"}</span>
+        )
+      )}
+      {showStatus && item.status && <span className={`state ${item.status}`}>{STATUS_LABEL[item.status]}</span>}
+    </>
   );
 }
