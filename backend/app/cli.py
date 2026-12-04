@@ -7,15 +7,17 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.providers import get_provider
 from app.core.config import get_settings
 from app.db.models import Campaign
 from app.db.session import SessionLocal
+from app.jobs.nightly import evaluate_campaign
+from app.jobs.scheduler import run_forever
 from app.reports.data import yesterday
 from app.reports.mailer import EmailError, SmtpSender
-from app.reports.scheduler import run_forever
 from app.reports.service import ReportError, send_report, set_recipients
 from app.seed import seed_demo
 from app.services.admin import create_campaign, create_user, get_campaign_by_slug
@@ -76,7 +78,12 @@ def _build_parser() -> argparse.ArgumentParser:
     report.add_argument("--date", help="día del reporte AAAA-MM-DD (por defecto, ayer)")
 
     sub.add_parser(
-        "report-scheduler", help="Proceso que envía los reportes cada día a REPORT_SEND_TIME"
+        "scheduler",
+        help="Proceso de tareas programadas: evaluación nocturna y reporte diario",
+    )
+    sub.add_parser("report-scheduler", help="Alias de 'scheduler' (nombre anterior)")
+    sub.add_parser(
+        "run-nightly", help="Corre ya la evaluación nocturna de todas las campañas activas"
     )
     sub.add_parser("seed-demo", help="Carga campañas y datos sintéticos de ejemplo")
     return parser
@@ -84,7 +91,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
-    if args.command == "report-scheduler":
+    if args.command in ("scheduler", "report-scheduler"):
         run_forever()
         return 0
     try:
@@ -114,6 +121,18 @@ def main(argv: list[str] | None = None) -> int:
                     f"Evaluadas: {run.evaluated} | Para revisión humana: {run.marked_for_human} "
                     f"| Pospuestas: {run.postponed}" + (f" | Nota: {run.note}" if run.note else "")
                 )
+            elif args.command == "run-nightly":
+                settings = get_settings()
+                summary = {}
+                for target in db.scalars(select(Campaign).where(Campaign.status == "active")):
+                    summary[target.slug] = evaluate_campaign(
+                        db, target, get_provider(settings), settings
+                    )
+                for slug, totals in summary.items():
+                    print(
+                        f"{slug}: evaluadas {totals.evaluated} | revisión humana "
+                        f"{totals.marked_for_human} | pospuestas {totals.postponed}"
+                    )
             elif args.command == "create-staff":
                 password = getpass.getpass("Contraseña: ")
                 create_staff(db, args.username, password, args.role, args.name)

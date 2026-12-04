@@ -3,7 +3,6 @@
 import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -11,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.db.models import Campaign, ReportRun, StaffUser
+from app.jobs import schedule
 from app.reports.data import build_daily_report, yesterday
 from app.reports.mailer import EmailError, EmailSender, build_message
 from app.reports.render import RenderedEmail, render_report
@@ -124,9 +124,7 @@ class ScheduledResult:
 
 def is_due(settings: Settings, now: datetime) -> bool:
     """True once today's local send time has passed (so a restart still sends the report)."""
-    local = now.astimezone(ZoneInfo(settings.report_timezone))
-    hours, minutes = (int(part) for part in settings.report_send_time.split(":"))
-    return (local.hour, local.minute) >= (hours, minutes)
+    return schedule.is_due(settings.report_timezone, settings.report_send_time, now)
 
 
 def run_scheduled(

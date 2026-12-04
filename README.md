@@ -79,7 +79,7 @@ staff en `#/staff` con `dev.demo` y `manager.demo`.
 ### Problemas conocidos
 
 - **La página no carga**: revisa `tail -50 /tmp/qa-start.log` y `docker compose ps`; los cinco
-  servicios (`db`, `backend`, `reporter`, `mailpit`, `frontend`) deben estar `Up`.
+  servicios (`db`, `backend`, `scheduler`, `mailpit`, `frontend`) deben estar `Up`.
 - **La laptop no abre `*.app.github.dev`**: algunas redes corporativas lo bloquean. Pruébalo antes
   de una presentación.
 - **Codespace creado antes de esta configuración**: bórralo y crea uno nuevo, o corre
@@ -247,6 +247,20 @@ docs/      decisiones de diseño y preguntas de entrevista
 
 Detalle y respuestas para entrevista en `docs/decisiones.md`.
 
+## Evaluación nocturna
+
+El servicio `scheduler` corre cada noche a `EVALUATION_TIME` (02:00 por defecto, hora de
+`REPORT_TIMEZONE`) y la IA analiza todo lo pendiente de cada campaña activa, antes del reporte de
+las 07:00. Así el reporte ya incluye lo de la noche.
+
+- Trabaja por lotes (`AI_MAX_EVALS_PER_RUN`) hasta `NIGHTLY_EVAL_LIMIT` interacciones por campaña
+  (control de costo). Lo que quede, sale la noche siguiente.
+- Si el proveedor de IA falla, se detiene en vez de insistir; los casos quedan para la próxima
+  corrida.
+- Cada corrida queda en la tabla `job_runs` con su resumen. Corre una sola vez por día (índice
+  único); si falla, reintenta hasta 3 veces.
+- Para correrla ya, sin esperar a la noche: `python -m app.cli run-nightly`.
+
 ## Reporte diario por correo
 
 Cada campaña activa recibe a las `REPORT_SEND_TIME` (hora de `REPORT_TIMEZONE`, por defecto
@@ -265,8 +279,8 @@ Cómo se usa:
 
 - **Portal de staff** → abre una campaña activa → tarjeta *Daily email report*: agregar o quitar
   destinatarios, vista previa de cualquier día ya cerrado, *Send now* e historial de envíos.
-- **Consola:** `set-report-recipients`, `send-report [--date AAAA-MM-DD]` y `report-scheduler`.
-- **Docker:** el servicio `reporter` revisa cada minuto si ya es la hora y envía una sola vez por
+- **Consola:** `set-report-recipients`, `send-report [--date AAAA-MM-DD]` y `scheduler`.
+- **Docker:** el servicio `scheduler` revisa cada minuto si ya es la hora y envía una sola vez por
   campaña y día (un índice único en la BD lo garantiza). Si el servidor de correo falla, reintenta
   hasta 3 veces y deja el error en el historial.
 - **Desarrollo:** los correos van a **Mailpit** (`http://localhost:8025`), no salen a internet.

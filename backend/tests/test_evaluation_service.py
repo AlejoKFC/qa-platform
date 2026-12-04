@@ -73,7 +73,7 @@ def test_api_shows_evaluation_only_to_the_owning_campaign(client: TestClient, db
     evaluate_pending(db, b, MockProvider(), limit=10)
 
     headers = login_headers(client, "ana")
-    rows = client.get("/interactions", headers=headers).json()
+    rows = client.get("/interactions", headers=headers).json()["items"]
 
     assert len(rows) == 1
     assert rows[0]["evaluated"] is True

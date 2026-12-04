@@ -28,7 +28,7 @@ def test_hold_requires_a_note_and_keeps_the_analysis_open(client: TestClient, db
         _url(interaction), json={"action": "hold", "note": "Need a second opinion"}, headers=headers
     )
     assert held.status_code == 200 and held.json()["status"] == "on_hold"
-    assert client.get("/interactions", headers=headers).json()[0]["status"] == "on_hold"
+    assert client.get("/interactions", headers=headers).json()["items"][0]["status"] == "on_hold"
     assert client.get("/metrics/review", headers=headers).json()["on_hold"] == 1
 
 

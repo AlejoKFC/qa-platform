@@ -30,12 +30,13 @@ services:
     ports:
       - "8000:8000"
 
-  # Envía el reporte diario de cada campaña a REPORT_SEND_TIME (hora de REPORT_TIMEZONE).
-  reporter:
+  # Tareas programadas (hora de REPORT_TIMEZONE): evaluación nocturna con IA a EVALUATION_TIME
+  # y reporte diario por correo a REPORT_SEND_TIME.
+  scheduler:
     build: ./backend
     env_file: .env
     environment: *mail_env
-    command: ["python", "-m", "app.cli", "report-scheduler"]
+    command: ["python", "-m", "app.cli", "scheduler"]
     depends_on:
       backend:
         condition: service_started

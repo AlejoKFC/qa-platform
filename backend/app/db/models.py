@@ -29,6 +29,7 @@ STAFF_ROLES = ("developer", "manager")
 UPLOAD_STATUSES = ("pending", "succeeded", "failed")
 REPORT_TRIGGERS = ("scheduled", "manual")
 REPORT_STATUSES = ("sent", "failed")
+JOB_STATUSES = ("ok", "failed")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -244,3 +245,28 @@ class ReportRun(Base):
     error: Mapped[str | None] = mapped_column(Text)
     requested_by_id: Mapped[int | None] = mapped_column(ForeignKey("staff_users.id"))
     created_at: Mapped[datetime] = _now()
+
+
+class JobRun(Base):
+    """One run of a scheduled job (e.g. nightly evaluation): proof that it ran and what it did."""
+
+    __tablename__ = "job_runs"
+    __table_args__ = (
+        CheckConstraint(_in("status", JOB_STATUSES), name="status_valid"),
+        # A job succeeds at most once per local day; failed attempts are kept for diagnosis.
+        Index(
+            "uq_job_runs_ok_per_day",
+            "job",
+            "run_date",
+            unique=True,
+            postgresql_where="status = 'ok'",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job: Mapped[str] = mapped_column(String(40))
+    run_date: Mapped[date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(20))
+    summary: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime] = _now()
