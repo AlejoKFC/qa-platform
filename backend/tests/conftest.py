@@ -33,6 +33,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from alembic import command  # noqa: E402
+from app.core.throttle import get_login_throttle  # noqa: E402
 from app.db.session import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 
@@ -49,6 +50,7 @@ def _migrated_database() -> Iterator[None]:
 @pytest.fixture(autouse=True)
 def _clean_tables() -> Iterator[None]:
     yield
+    get_login_throttle().clear()  # los intentos fallidos de un test no bloquean al siguiente
     with engine.begin() as conn:
         conn.execute(
             text(

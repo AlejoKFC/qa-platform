@@ -23,21 +23,29 @@ class ReviewError(Exception):
 
 
 def _load(db: Session, campaign_id: int, interaction_id: int) -> tuple[Evaluation, list[Criterion]]:
+    """Loads the evaluation LOCKED (SELECT ... FOR UPDATE) until the caller commits."""
     rubric = active_rubric(db, campaign_id)
     if rubric is None:
         raise ReviewError(404, "This campaign has no active rubric")
-    evaluation = evaluation_for(db, campaign_id, interaction_id, rubric.id)
+    evaluation = evaluation_for(db, campaign_id, interaction_id, rubric.id, for_update=True)
     if evaluation is None:
         raise ReviewError(404, "This interaction has no AI analysis yet")
     return evaluation, parse_criteria(rubric)
 
 
-def _segment_seconds(evaluation: Evaluation, now: datetime) -> int:
-    """Segundos de la sesión de revisión en curso (con tope)."""
+def _segment_seconds(evaluation: Evaluation, now: datetime, active_seconds: int | None) -> int:
+    """Seconds of review to add for this decision.
+
+    The browser reports how long the case was really on screen and in use (`active_seconds`:
+    visible tab, analyst not idle). The server never accepts more than the wall-clock time since
+    the case was first opened, nor more than the cap. Without a browser report (old clients, CLI)
+    it falls back to the wall-clock time, capped.
+    """
     if evaluation.review_started_at is None:
         return 0
-    elapsed = int((now - evaluation.review_started_at).total_seconds())
-    return min(max(elapsed, 0), REVIEW_TIME_CAP_SECONDS)
+    elapsed = max(int((now - evaluation.review_started_at).total_seconds()), 0)
+    seconds = elapsed if active_seconds is None else min(active_seconds, elapsed)
+    return min(seconds, REVIEW_TIME_CAP_SECONDS)
 
 
 def start_review(db: Session, user: User, interaction_id: int) -> None:
@@ -55,10 +63,12 @@ def submit_review(
     action: str,
     scores: dict[str, int] | None,
     note: str | None,
+    active_seconds: int | None = None,
 ) -> Evaluation:
     evaluation, criteria = _load(db, user.campaign_id, interaction_id)
     if evaluation.status not in OPEN_STATUSES:
-        raise ReviewError(409, "This analysis was already reviewed")
+        db.rollback()  # releases the row lock
+        raise ReviewError(409, "This analysis was already reviewed by someone else")
     clean_note = (note or "").strip()[:1000] or None
     now = datetime.now(UTC)
 
@@ -66,7 +76,7 @@ def submit_review(
         if not clean_note:
             raise ReviewError(422, "Add a note explaining why this analysis stays in review")
         evaluation.review_seconds = (evaluation.review_seconds or 0) + _segment_seconds(
-            evaluation, now
+            evaluation, now, active_seconds
         )
         evaluation.review_started_at = None  # el tiempo en espera no cuenta como revisión
         evaluation.status = "on_hold"
@@ -104,7 +114,7 @@ def submit_review(
     evaluation.review_note = clean_note
     if evaluation.review_started_at is not None or evaluation.review_seconds is not None:
         evaluation.review_seconds = (evaluation.review_seconds or 0) + _segment_seconds(
-            evaluation, now
+            evaluation, now, active_seconds
         )
     evaluation.review_started_at = None
     db.commit()

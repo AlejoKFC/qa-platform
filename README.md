@@ -203,6 +203,19 @@ animaciones cortas con curvas `ease-out` (todas por debajo de 320 ms).
 El logo no está incluido: guarda el archivo blanco de la marca como
 `frontend/public/logo-horatio-white.svg` y aparecerá en la cabecera.
 
+## Seguridad e integridad (resumen)
+
+- **Login:** 5 intentos fallidos por usuario (50 por IP) en 15 minutos y luego 429; máximo 4
+  verificaciones de contraseña a la vez para que un ataque no agote la memoria.
+- **Revisión:** la fila se bloquea al decidir; dos decisiones simultáneas no se pisan (la segunda
+  recibe 409).
+- **Tiempo de revisión:** solo cuenta tiempo activo (caso abierto, pestaña visible, sin inactividad),
+  acotado por el servidor.
+- **IA:** el tope de respuesta crece con la rúbrica, se detectan respuestas cortadas y las
+  conversaciones largas se marcan como "análisis parcial".
+
+Detalle y respuestas para la entrevista en `docs/decisiones.md`.
+
 ## Tests y calidad
 
 ```bash

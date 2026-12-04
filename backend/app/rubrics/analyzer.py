@@ -11,13 +11,14 @@ from dataclasses import dataclass, field
 
 from pydantic import BaseModel, Field, ValidationError
 
-from app.ai.providers.base import LLMProvider, ProviderError
+from app.ai.providers.base import LLMProvider, OutputTruncated, ProviderError
 from app.ai.schemas import Criterion
 from app.rubrics.extract import Extracted, RubricFileError, extract
 
 MIN_CRITERIA = 2
 MAX_CRITERIA = 50
 MAX_LLM_CHARS = 12_000
+LLM_MAX_TOKENS = 8000  # hasta 50 criterios con descripción y cita
 
 HEADER_SYNONYMS: dict[str, set[str]] = {
     "id": {"id", "criterion_id", "key", "code"},
@@ -180,7 +181,11 @@ def _from_llm(text: str, provider: LLMProvider) -> tuple[list[Criterion], list[s
             raw = provider.complete(
                 LLM_SYSTEM,
                 user if not last_error else f"{user}\n\nInvalid reply: {last_error}. JSON only.",
+                max_tokens=LLM_MAX_TOKENS,
             )
+        except OutputTruncated:
+            last_error = "the reply was cut off; keep descriptions shorter"
+            continue
         except ProviderError as error:
             raise RubricAnalysisError(
                 "The AI provider is not available right now.", ["Retry in a minute."]

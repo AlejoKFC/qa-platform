@@ -13,6 +13,7 @@ import AgentSearch from "./AgentSearch";
 import AnalysisPanel from "./AnalysisPanel";
 import { CHANNEL_LABEL, formatDate, scoreClass, STATUS_LABEL } from "./hooks";
 import Transcript, { Mark } from "./Transcript";
+import { useActiveReviewTimer } from "./reviewTimer";
 
 export type AgentRef = { id: number; name: string };
 
@@ -70,6 +71,10 @@ export default function InteractionsPage({ token, channel, agent, openId, onFilt
     else setSelected(null);
   }, [openId, channel, agent?.id]);
 
+  const reviewOpen = selected?.evaluation?.status === "pending" || selected?.evaluation?.status === "on_hold";
+  useActiveReviewTimer(selected?.id ?? null, reviewOpen);
+  const [notice, setNotice] = useState<string | null>(null);
+
   const marks: Mark[] = useMemo(
     () =>
       selected?.evaluation?.criteria.flatMap((c) =>
@@ -114,7 +119,15 @@ export default function InteractionsPage({ token, channel, agent, openId, onFilt
             <ul key={`${channel}-${agent?.id ?? "all"}`}>
               {items.map((item, index) => (
                 <li key={item.id} style={{ "--i": Math.min(index, 12) } as CSSProperties}>
-                  <button type="button" className="row" aria-current={selected?.id === item.id} onClick={() => open(item.id)}>
+                  <button
+                    type="button"
+                    className="row"
+                    aria-current={selected?.id === item.id}
+                    onClick={() => {
+                      setNotice(null);
+                      open(item.id);
+                    }}
+                  >
                     <span className="row-top">
                       <span className="row-meta">
                         <span className="channel">{CHANNEL_LABEL[item.channel]}</span>
@@ -151,6 +164,7 @@ export default function InteractionsPage({ token, channel, agent, openId, onFilt
                 <button type="button" className="text-link" onClick={() => onOpenAgent(selected.agent_id)}>{selected.agent_name}</button>
               </h2>
               <p className="detail-date">{formatDate(selected.occurred_at)}</p>
+              {notice && <p className="notice" role="status">{notice}. Showing the saved decision.</p>}
 
               <div className="subtabs" role="tablist">
                 <button type="button" role="tab" aria-selected={tab === "conversation"} className={tab === "conversation" ? "on" : ""} onClick={() => setTab("conversation")}>
@@ -188,6 +202,7 @@ export default function InteractionsPage({ token, channel, agent, openId, onFilt
                     key={selected.id}
                     token={token}
                     interactionId={selected.id}
+                    contentLength={selected.content.length}
                     evaluation={selected.evaluation}
                     focusId={focusId}
                     onShowInConversation={(id) => {
@@ -195,7 +210,13 @@ export default function InteractionsPage({ token, channel, agent, openId, onFilt
                       setTab("conversation");
                     }}
                     onChange={(evaluation) => {
+                      setNotice(null);
                       setSelected({ ...selected, evaluation });
+                      setRefresh((n) => n + 1);
+                    }}
+                    onStale={(message) => {
+                      setNotice(message);
+                      open(selected.id);
                       setRefresh((n) => n + 1);
                     }}
                     onError={onError}

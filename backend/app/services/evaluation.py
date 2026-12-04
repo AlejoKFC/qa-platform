@@ -61,7 +61,12 @@ def evaluate_pending(
     for interaction in db.scalars(pending).all():
         try:
             result = evaluate(
-                provider, criteria, interaction.channel, interaction.content, settings.ai_max_chars
+                provider,
+                criteria,
+                interaction.channel,
+                interaction.content,
+                settings.ai_max_chars,
+                settings.ai_max_output_tokens,
             )
         except EvaluationError as error:
             if error.transient:
@@ -82,6 +87,7 @@ def evaluate_pending(
                 alerts=[a.model_dump() for a in result.alerts],
                 status="pending",
                 provider=provider.name,
+                analyzed_chars=result.analyzed_chars,
             )
         )
         summary.evaluated += 1
@@ -104,13 +110,16 @@ def _failed_evaluation(
 
 
 def evaluation_for(
-    db: Session, campaign_id: int, interaction_id: int, rubric_id: int
+    db: Session, campaign_id: int, interaction_id: int, rubric_id: int, for_update: bool = False
 ) -> Evaluation | None:
-    return db.scalar(
-        scoped_select(Evaluation, campaign_id).where(
-            Evaluation.interaction_id == interaction_id, Evaluation.rubric_id == rubric_id
-        )
+    """`for_update` locks the row until commit: two reviews of the same case run one after the
+    other, so the second one sees the first decision instead of overwriting it."""
+    query = scoped_select(Evaluation, campaign_id).where(
+        Evaluation.interaction_id == interaction_id, Evaluation.rubric_id == rubric_id
     )
+    if for_update:
+        query = query.with_for_update()
+    return db.scalar(query)
 
 
 def rubric_by_id(db: Session, campaign_id: int, rubric_id: int) -> Rubric | None:

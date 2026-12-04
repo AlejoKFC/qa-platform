@@ -46,3 +46,4 @@ class EvaluationResult(BaseModel):
     scores: dict[str, CriterionResult]
     alerts: list[Alert]
     total: float | None
+    analyzed_chars: int | None = None  # None = the whole conversation was sent to the model

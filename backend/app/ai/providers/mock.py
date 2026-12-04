@@ -3,6 +3,8 @@
 import json
 import re
 
+from app.ai.providers.base import DEFAULT_MAX_TOKENS
+
 POSITIVE: dict[str, list[str]] = {
     "greeting_empathy": ["sorry", "thank", "hello", "hi!", "happy to help", "i can help"],
     "verifies_identity": ["verify", "verified", "confirm the email", "confirming your identity"],
@@ -37,7 +39,7 @@ def _quote(conversation: str, needle: str) -> str:
 class MockProvider:
     name = "mock"
 
-    def complete(self, system: str, user: str) -> str:
+    def complete(self, system: str, user: str, max_tokens: int = DEFAULT_MAX_TOKENS) -> str:
         rubric = json.loads(_between(user, "<rubric>", "</rubric>"))
         conversation = _between(user, ">", "</interaction>", start_tag="<interaction")
         agent_text = " ".join(

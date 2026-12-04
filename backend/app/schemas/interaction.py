@@ -42,6 +42,7 @@ class EvaluationOut(BaseModel):
     rubric_source_filename: str | None = None
     review_seconds: int | None = None
     review_note: str | None = None
+    analyzed_chars: int | None = None  # set when the AI only read the beginning and the end
     criteria: list[CriterionView]
     alerts: list[dict[str, Any]]
 

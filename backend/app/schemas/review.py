@@ -7,6 +7,8 @@ class ReviewRequest(BaseModel):
     action: Literal["approve", "correct", "hold"]
     scores: dict[str, int] | None = None  # required when action = "correct"
     note: str | None = Field(default=None, max_length=1000)
+    # Seconds the case was really on screen and in use, measured by the browser.
+    active_seconds: int | None = Field(default=None, ge=0, le=24 * 3600)
 
 
 class ReviewMetricsOut(BaseModel):

@@ -9,6 +9,9 @@ For every criterion explain briefly WHY you gave that score ("evidence"), and co
 that justify the score. For a failed criterion, quote the problematic lines; if the failure is \
 something that is missing, use an empty list.
 If a criterion does not apply to this conversation, set "applicable": false (score 0).
+A long conversation may contain a line "[... N characters omitted from the middle of the \
+conversation ...]": that part was not sent to you. Judge only what you can see, do not penalize \
+the agent for what may be in the omitted part, and say so in the evidence when it matters.
 Also list alerts for serious problems (for example: sensitive data requested, rude tone, \
 an angry customer, possible fraud).
 

@@ -14,11 +14,20 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 60
     cors_origins: str = "http://localhost:5173"  # separados por coma
 
+    # Login: intentos fallidos permitidos en la ventana antes de bloquear (por usuario y por IP),
+    # y cuántas contraseñas se verifican a la vez (argon2 usa ~64 MB de memoria por verificación).
+    login_max_failures_per_user: int = 5
+    login_max_failures_per_ip: int = 50
+    login_lock_minutes: int = 15
+    password_hash_concurrency: int = 4
+
     # IA: "mock" corre sin API key ni costo; "anthropic" usa el modelo real.
     ai_provider: str = "mock"
     ai_model: str = ""  # obligatorio si ai_provider = "anthropic"
     anthropic_api_key: str = ""
-    ai_max_chars: int = 6000  # tope de texto enviado al modelo por interacción
+    ai_max_chars: int = 6000  # tope de texto enviado al modelo por interacción (inicio + final)
+    ai_max_output_tokens: int = 8000  # techo de la respuesta; el tope real se calcula por criterios
+    ai_timeout_seconds: int = 60  # tiempo límite por llamada al modelo
     ai_max_evals_per_run: int = 50  # tope de evaluaciones por corrida (control de costo)
 
     # Reporte diario por correo. Sin SMTP_HOST el envío falla con un mensaje claro.
@@ -38,6 +47,18 @@ class Settings(BaseSettings):
     def secret_must_be_strong(cls, value: str) -> str:
         if len(value) < 32 or value.startswith("REPLACE_ME"):
             raise ValueError("JWT_SECRET debe tener 32+ caracteres y no ser el valor de ejemplo")
+        return value
+
+    @field_validator(
+        "login_max_failures_per_user",
+        "login_max_failures_per_ip",
+        "login_lock_minutes",
+        "password_hash_concurrency",
+    )
+    @classmethod
+    def must_be_positive(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("debe ser 1 o más")
         return value
 
     @field_validator("report_send_time")
