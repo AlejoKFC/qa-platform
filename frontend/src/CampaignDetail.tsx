@@ -3,6 +3,8 @@ import { addAnalyst, approveCampaign, CampaignDetail as Detail, getCampaign, rej
 import { formatDate } from "./hooks";
 import { CriteriaTable, StatusChip } from "./StaffCommon";
 import ReportsCard from "./ReportsCard";
+import SlackCard from "./SlackCard";
+import TopicsCard from "./TopicsCard";
 
 type Props = {
   token: string;
@@ -101,6 +103,8 @@ export default function CampaignDetail({ token, id, role, onBack, onContinueSetu
       )}
 
       {detail.status === "active" && <ReportsCard token={token} campaignId={detail.id} />}
+      {detail.status === "active" && <SlackCard token={token} campaignId={detail.id} />}
+      <TopicsCard token={token} campaignId={detail.id} />
 
       <section className="card" aria-label="Rubric">
         <h3>Rubric</h3>

@@ -20,6 +20,7 @@ export type InteractionSummary = {
   status: ReviewStatus | null;
   alert_count: number;
   has_high_alert: boolean;
+  topic: string | null;
   evaluated: boolean;
 };
 export type InteractionPage = { items: InteractionSummary[]; total: number; limit: number; offset: number };
@@ -32,6 +33,7 @@ export type ListFilter = {
   status?: StatusFilter;
   alerts?: "any" | "high";
   scoreBelow?: number;
+  topic?: string;
   limit?: number;
   offset?: number;
 };
@@ -60,6 +62,7 @@ export type Evaluation = {
   review_seconds: number | null;
   review_note: string | null;
   analyzed_chars: number | null; // set when the AI only read the beginning and the end
+  topic: string | null; // main contact reason, from the campaign's closed list
   criteria: CriterionView[];
   alerts: Alert[];
 };
@@ -124,6 +127,7 @@ export const listInteractions = (token: string, filter: ListFilter = {}) => {
   if (filter.status) params.set("status", filter.status);
   if (filter.alerts) params.set("alerts", filter.alerts);
   if (filter.scoreBelow !== undefined) params.set("score_below", String(filter.scoreBelow));
+  if (filter.topic) params.set("topic", filter.topic);
   if (filter.limit !== undefined) params.set("limit", String(filter.limit));
   if (filter.offset !== undefined) params.set("offset", String(filter.offset));
   const query = params.toString();
@@ -195,3 +199,14 @@ export const searchAgents = (token: string, search: string) =>
   request<AgentSummary[]>(`/agents?search=${encodeURIComponent(search)}&limit=8`, { token });
 export const getRanking = (token: string) => request<Ranking>("/agents/ranking", { token });
 export const getAgent = (token: string, id: number) => request<AgentProfile>(`/agents/${id}`, { token });
+
+export type TopicStat = {
+  topic: string;
+  count: number;
+  share: number;
+  average_score: number | null;
+  high_alerts: number;
+  previous_count: number;
+};
+export type TopicsSummary = { days: number; topics: TopicStat[]; available: string[] };
+export const getTopics = (token: string, days = 30) => request<TopicsSummary>(`/topics?days=${days}`, { token });

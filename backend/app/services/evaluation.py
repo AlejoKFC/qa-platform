@@ -9,6 +9,7 @@ from app.ai.evaluator import EvaluationError, evaluate, validate_output
 from app.ai.providers.base import LLMProvider
 from app.ai.schemas import Criterion
 from app.ai.scoring import compute_total, critical_alerts
+from app.ai.topics import campaign_topics, normalize_topic
 from app.core.config import get_settings
 from app.core.scope import scoped_select
 from app.db.models import Campaign, Evaluation, Interaction, Rubric
@@ -50,6 +51,7 @@ def evaluate_pending(
         return summary
 
     settings = get_settings()
+    topics = campaign_topics(campaign.settings)
     cap = min(limit, settings.ai_max_evals_per_run)  # tope de costo por corrida
     done = scoped_select(Evaluation, campaign.id).with_only_columns(Evaluation.interaction_id)
     pending = (
@@ -67,6 +69,7 @@ def evaluate_pending(
                 interaction.content,
                 settings.ai_max_chars,
                 settings.ai_max_output_tokens,
+                topics,
             )
         except EvaluationError as error:
             if error.transient:
@@ -88,6 +91,7 @@ def evaluate_pending(
                 status="pending",
                 provider=provider.name,
                 analyzed_chars=result.analyzed_chars,
+                topic=result.topic,
             )
         )
         summary.evaluated += 1
@@ -168,7 +172,11 @@ def import_evaluations(
             continue
         try:
             output = validate_output(
-                {"criteria": entry.get("criteria"), "alerts": entry.get("alerts", [])},
+                {
+                    "criteria": entry.get("criteria"),
+                    "alerts": entry.get("alerts", []),
+                    "topic": entry.get("topic"),
+                },
                 criteria,
                 interaction.content,
             )
@@ -188,6 +196,7 @@ def import_evaluations(
                 ],
                 status="pending",
                 provider=provider_label,
+                topic=normalize_topic(output.topic, campaign_topics(campaign.settings)),
             )
         )
         summary.imported += 1

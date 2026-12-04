@@ -81,6 +81,11 @@ export default function AnalysisPanel({ token, interactionId, contentLength, eva
           </p>
         )}
       </header>
+      {evaluation.topic && (
+        <p className="meta topic-line">
+          Contact reason: <span className="topic-tag">{evaluation.topic}</span>
+        </p>
+      )}
       {evaluation.analyzed_chars !== null && (
         <p className="notice" role="note">
           <strong>Partial analysis.</strong> This conversation is long, so the AI read the beginning and the end (

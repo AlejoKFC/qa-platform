@@ -40,6 +40,7 @@ class ModelOutput(BaseModel):
 
     criteria: dict[str, CriterionResult]
     alerts: list[Alert] = []
+    topic: str | None = Field(default=None, max_length=120)  # main contact reason
 
 
 class EvaluationResult(BaseModel):
@@ -47,3 +48,4 @@ class EvaluationResult(BaseModel):
     alerts: list[Alert]
     total: float | None
     analyzed_chars: int | None = None  # None = the whole conversation was sent to the model
+    topic: str | None = None  # one of the campaign's topics (None if not classified)

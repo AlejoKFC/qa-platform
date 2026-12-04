@@ -53,6 +53,7 @@ def list_interactions(
     ] = None,
     alerts: Annotated[Literal["any", "high"] | None, Query()] = None,
     score_below: Annotated[int | None, Query(ge=1, le=100)] = None,
+    topic: Annotated[str | None, Query(max_length=60)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> InteractionPage:
@@ -85,6 +86,8 @@ def list_interactions(
         query = query.where(_has_high_alert())
     if score_below is not None:
         query = query.where(_score() < score_below)
+    if topic is not None:
+        query = query.where(Evaluation.topic == topic)
 
     total = db.scalar(select(func.count()).select_from(query.order_by(None).subquery())) or 0
     order: tuple[ColumnElement[Any], ...]
@@ -135,6 +138,7 @@ def _summary(
         total=effective_total(evaluation) if evaluation else None,
         status=evaluation.status if evaluation else None,
         alert_count=len(evaluation.alerts) if evaluation else 0,
+        topic=evaluation.topic if evaluation else None,
         has_high_alert=evaluation is not None
         and any(a.get("severity") == "high" for a in evaluation.alerts),
         evaluated=evaluation is not None,
@@ -169,6 +173,7 @@ def evaluation_view(evaluation: Evaluation, rubric: Rubric) -> EvaluationOut:
         review_seconds=evaluation.review_seconds,
         review_note=evaluation.review_note,
         analyzed_chars=evaluation.analyzed_chars,
+        topic=evaluation.topic,
         criteria=criteria,
         alerts=evaluation.alerts,
     )

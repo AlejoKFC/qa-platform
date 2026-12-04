@@ -37,7 +37,8 @@
           ]
         }
       },
-      "alerts": []
+      "alerts": [],
+      "topic": "Order status"
     },
     {
       "external_id": "demo-ecommerce-002",
@@ -91,7 +92,8 @@
           "severity": "medium",
           "evidence": "No path to replacement or refund was offered."
         }
-      ]
+      ],
+      "topic": "Returns and refunds"
     },
     {
       "external_id": "demo-ecommerce-003",
@@ -129,7 +131,8 @@
           ]
         }
       },
-      "alerts": []
+      "alerts": [],
+      "topic": "Returns and refunds"
     },
     {
       "external_id": "demo-ecommerce-004",
@@ -173,7 +176,8 @@
           "severity": "low",
           "evidence": "Customer opens with 'Where is my refund??'"
         }
-      ]
+      ],
+      "topic": "Returns and refunds"
     },
     {
       "external_id": "demo-ecommerce-005",
@@ -222,7 +226,8 @@
           "severity": "low",
           "evidence": "Very short reply to a service error on the company's side."
         }
-      ]
+      ],
+      "topic": "Returns and refunds"
     }
   ]
 }

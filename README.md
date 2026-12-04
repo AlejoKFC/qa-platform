@@ -261,6 +261,36 @@ las 07:00. Así el reporte ya incluye lo de la noche.
   único); si falla, reintenta hasta 3 veces.
 - Para correrla ya, sin esperar a la noche: `python -m app.cli run-nightly`.
 
+## Alertas a Slack
+
+Los casos con alerta grave no esperan al reporte del día siguiente: el `scheduler` revisa cada
+minuto y publica en el canal de Slack de la campaña **un solo mensaje** con los casos nuevos (si
+son más de 10, resume el resto).
+
+- Se configura en el portal de staff → campaña activa → *Slack alerts*: se pega un
+  [Incoming Webhook](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/)
+  de Slack (solo se aceptan URLs `https://hooks.slack.com/services/…`) y se prueba con
+  *Send test message*.
+- Solo se publican casos analizados después de conectar el webhook: conectar nunca inunda el canal
+  con el historial.
+- **Privacidad:** igual que el correo, sin texto de conversaciones ni datos del cliente (referencia,
+  agente, puntaje y tipo de alerta). La URL del webhook es un secreto: la API nunca la devuelve
+  (solo los últimos 4 caracteres) y no aparece en los logs.
+- Si Slack falla, el error queda visible en el portal y se reintenta a los 15 minutos sin perder
+  casos.
+
+## Temas recurrentes
+
+La IA clasifica cada interacción en un **motivo de contacto** de una lista cerrada por campaña
+("Order status", "Returns and refunds", "Billing and payments"… y siempre "Other"). Una lista
+cerrada se puede contar; etiquetas libres se fragmentan ("refund", "refund request", "money back").
+
+- *Home* → *Recurring topics*: los motivos de los últimos 30 días con cantidad, porcentaje, puntaje
+  promedio, alertas graves y la tendencia frente a los 30 días anteriores.
+- La lista de Chats/Tickets se puede filtrar por motivo.
+- Cada campaña puede tener su propia lista (portal de staff → *Contact topics*); la demo de fintech
+  usa una lista propia. Los cambios aplican a los análisis nuevos.
+
 ## Reporte diario por correo
 
 Cada campaña activa recibe a las `REPORT_SEND_TIME` (hora de `REPORT_TIMEZONE`, por defecto

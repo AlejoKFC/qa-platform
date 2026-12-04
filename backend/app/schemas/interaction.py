@@ -16,6 +16,7 @@ class InteractionSummary(BaseModel):
     status: str | None = None
     alert_count: int = 0
     has_high_alert: bool = False
+    topic: str | None = None
     evaluated: bool = False
 
 
@@ -51,6 +52,7 @@ class EvaluationOut(BaseModel):
     review_seconds: int | None = None
     review_note: str | None = None
     analyzed_chars: int | None = None  # set when the AI only read the beginning and the end
+    topic: str | None = None  # main contact reason, from the campaign's closed list
     criteria: list[CriterionView]
     alerts: list[dict[str, Any]]
 

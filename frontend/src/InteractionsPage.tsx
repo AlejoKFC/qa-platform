@@ -4,6 +4,7 @@ import {
   ApiError,
   Channel,
   getInteraction,
+  getTopics,
   InteractionDetail,
   InteractionSummary,
   listInteractions,
@@ -49,6 +50,14 @@ export default function InteractionsPage({ token, channel, agent, openId, onFilt
   const [status, setStatus] = useState<StatusFilter | "">("");
   const [alerts, setAlerts] = useState<"" | "any" | "high">("");
   const [scoreBelow, setScoreBelow] = useState<number | "">("");
+  const [topic, setTopic] = useState("");
+  const [topicOptions, setTopicOptions] = useState<string[]>([]);
+
+  useEffect(() => {
+    getTopics(token)
+      .then((summary) => setTopicOptions(summary.available))
+      .catch(() => setTopicOptions([])); // the filter is optional: no topics, no menu
+  }, [token]);
   const [selected, setSelected] = useState<InteractionDetail | null>(null);
   const [loadingId, setLoadingId] = useState<number | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -63,6 +72,7 @@ export default function InteractionsPage({ token, channel, agent, openId, onFilt
     status: view === "all" && status ? status : undefined,
     alerts: alerts || undefined,
     scoreBelow: scoreBelow === "" ? undefined : scoreBelow,
+    topic: topic || undefined,
     limit: PAGE_SIZE,
   };
 
@@ -79,7 +89,7 @@ export default function InteractionsPage({ token, channel, agent, openId, onFilt
     return () => {
       stale = true;
     };
-  }, [token, channel, agent?.id, view, status, alerts, scoreBelow, refresh]);
+  }, [token, channel, agent?.id, view, status, alerts, scoreBelow, topic, refresh]);
 
   const loadMore = () => {
     if (!items) return;
@@ -196,13 +206,22 @@ export default function InteractionsPage({ token, channel, agent, openId, onFilt
                 <option value={80}>Score below 80</option>
               </select>
             </label>
+            {topicOptions.length > 0 && (
+              <label>
+                <span className="sr-only">Topic</span>
+                <select value={topic} onChange={(e) => setTopic(e.target.value)}>
+                  <option value="">Any topic</option>
+                  {topicOptions.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </label>
+            )}
           </div>
           {items !== null && <p className="meta list-count" aria-live="polite">Showing {items.length} of {total}</p>}
           {items === null ? (
             <div aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton-row" style={{ "--i": i } as CSSProperties} />)}</div>
           ) : items.length === 0 ? (
             <p className="status">
-              {view === "queue" && !alerts && scoreBelow === ""
+              {view === "queue" && !alerts && scoreBelow === "" && !topic
                 ? `Nothing waiting for a decision${agent ? ` for ${agent.name}` : ""}. 🎉`
                 : agent
                   ? `${agent.name} has no ${noun} matching these filters.`
@@ -236,6 +255,7 @@ export default function InteractionsPage({ token, channel, agent, openId, onFilt
                     <span className="row-sub">
                       {item.status && <span className={`state ${item.status}`}>{STATUS_LABEL[item.status]}</span>}
                       {item.has_high_alert && <span className="flag-high">High alert</span>}
+                      {item.topic && <span className="topic-tag">{item.topic}</span>}
                       {item.alert_count > 0 && <span className="alerts-count">{item.alert_count} {item.alert_count === 1 ? "alert" : "alerts"}</span>}
                     </span>
                     <span className="row-preview">{item.preview}</span>

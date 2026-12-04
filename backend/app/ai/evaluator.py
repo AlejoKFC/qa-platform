@@ -7,6 +7,7 @@ from app.ai.prompts import build_prompt
 from app.ai.providers.base import LLMProvider, OutputTruncated, ProviderError
 from app.ai.schemas import Criterion, EvaluationResult, ModelOutput
 from app.ai.scoring import compute_total, critical_alerts
+from app.ai.topics import normalize_topic
 
 MAX_ATTEMPTS = 2
 
@@ -101,9 +102,10 @@ def evaluate(
     content: str,
     max_chars: int,
     max_output_tokens: int = 8000,
+    topics: list[str] | None = None,
 ) -> EvaluationResult:
     sent, analyzed_chars = fit_content(content, max_chars)
-    system, user = build_prompt(criteria, channel, sent)
+    system, user = build_prompt(criteria, channel, sent, topics)
     budget = output_budget(len(criteria), max_output_tokens)
     last_error = ""
     for attempt in range(MAX_ATTEMPTS):
@@ -133,5 +135,6 @@ def evaluate(
             alerts=alerts,
             total=compute_total(criteria, output.criteria),
             analyzed_chars=analyzed_chars,
+            topic=normalize_topic(output.topic, topics) if topics else None,
         )
     raise EvaluationError(f"invalid AI output after {MAX_ATTEMPTS} attempts: {last_error}")
